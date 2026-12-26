@@ -132,7 +132,6 @@ cat <<'EOF' > "$ROOT_DIR/app/src/main/res/values/themes.xml"
         <item name="android:statusBarColor">#07271F</item>
         <item name="android:navigationBarColor">#06211A</item>
         <item name="android:fitsSystemWindows">true</item>
-        <item name="android:windowOptOutEdgeToEdgeEnforcement">true</item>
     </style>
 </resources>
 EOF
@@ -642,4 +641,16 @@ public class AdhanService extends Service {
     private void restoreNormalRinger() {
         try {
             AudioManager am = (AudioManager) getSystemService(Context.AUDIO_SERVICE);
-            NotificationManager nm =
+            NotificationManager nm = (NotificationManager) getSystemService(Context.NOTIFICATION_SERVICE);
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M &&
+                    nm != null && !nm.isNotificationPolicyAccessGranted()) {
+                return;
+            }
+            if (am != null) am.setRingerMode(AudioManager.RINGER_MODE_NORMAL);
+        } catch (Exception ignored) { }
+    }
+
+    private void playAlert() {
+        try {
+            stopRingtone();
+            Uri uri = RingtoneManager.getDefaultUri(RingtoneManager.TYPE_
