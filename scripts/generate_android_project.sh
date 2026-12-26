@@ -91,8 +91,8 @@ android {
         applicationId 'com.waqar.almuslim'
         minSdk 23
         targetSdk 34
-        versionCode 3
-        versionName '1.2'
+        versionCode 4
+        versionName '1.3'
     }
 
     buildTypes {
@@ -197,7 +197,9 @@ import android.os.Bundle;
 import android.os.Looper;
 import android.os.VibrationEffect;
 import android.os.Vibrator;
+import android.webkit.GeolocationPermissions;
 import android.webkit.JavascriptInterface;
+import android.webkit.WebChromeClient;
 import android.webkit.WebSettings;
 import android.webkit.WebView;
 import android.webkit.WebViewClient;
@@ -225,6 +227,12 @@ public class MainActivity extends AppCompatActivity {
         settings.setAllowFileAccess(true);
         settings.setGeolocationEnabled(true);
         webView.setBackgroundColor(0xFF0B3D30);
+        webView.setWebChromeClient(new WebChromeClient() {
+            @Override
+            public void onGeolocationPermissionsShowPrompt(String origin, GeolocationPermissions.Callback callback) {
+                callback.invoke(origin, hasLocationPerm(), false);
+            }
+        });
         webView.setWebViewClient(new WebViewClient() {
             @Override
             public void onPageFinished(WebView view, String url) {
@@ -266,6 +274,8 @@ public class MainActivity extends AppCompatActivity {
         super.onRequestPermissionsResult(requestCode, permissions, grantResults);
         if (requestCode == REQ_PERMS && hasLocationPerm()) {
             fetchLocation();
+        } else if (requestCode == REQ_PERMS) {
+            sendError("يرجى السماح بصلاحية الموقع من إعدادات التطبيق");
         }
     }
 
@@ -283,39 +293,57 @@ public class MainActivity extends AppCompatActivity {
             sendError("تعذر الوصول إلى خدمة الموقع");
             return;
         }
-        Location best = null;
-        try {
-            if (lm.isProviderEnabled(LocationManager.GPS_PROVIDER)) {
-                best = lm.getLastKnownLocation(LocationManager.GPS_PROVIDER);
-            }
-            if (best == null && lm.isProviderEnabled(LocationManager.NETWORK_PROVIDER)) {
-                best = lm.getLastKnownLocation(LocationManager.NETWORK_PROVIDER);
-            }
-            if (best == null && lm.isProviderEnabled(LocationManager.PASSIVE_PROVIDER)) {
-                best = lm.getLastKnownLocation(LocationManager.PASSIVE_PROVIDER);
-            }
-        } catch (Exception ignored) { }
 
+        Location best = null;
+        String[] allProviders = new String[]{
+                LocationManager.GPS_PROVIDER,
+                LocationManager.NETWORK_PROVIDER,
+                LocationManager.PASSIVE_PROVIDER
+        };
+        for (String p : allProviders) {
+            try {
+                Location l = lm.getLastKnownLocation(p);
+                if (l != null && (best == null || l.getTime() > best.getTime())) {
+                    best = l;
+                }
+            } catch (Exception ignored) { }
+        }
         if (best != null) {
             sendLocation(best);
         }
 
-        String provider = lm.isProviderEnabled(LocationManager.NETWORK_PROVIDER)
-                ? LocationManager.NETWORK_PROVIDER
-                : (lm.isProviderEnabled(LocationManager.GPS_PROVIDER) ? LocationManager.GPS_PROVIDER : null);
+        boolean gpsOn = false, netOn = false;
+        try { gpsOn = lm.isProviderEnabled(LocationManager.GPS_PROVIDER); } catch (Exception ignored) { }
+        try { netOn = lm.isProviderEnabled(LocationManager.NETWORK_PROVIDER); } catch (Exception ignored) { }
+        String provider = netOn ? LocationManager.NETWORK_PROVIDER : (gpsOn ? LocationManager.GPS_PROVIDER : null);
         if (provider == null) {
-            if (best == null) sendError("يرجى تفعيل GPS في إعدادات الهاتف");
+            if (best == null) sendError("فعّل GPS من شريط الهاتف ثم اضغط الزر");
             return;
         }
-        try {
-            lm.requestSingleUpdate(provider, new LocationListener() {
-                @Override
-                public void onLocationChanged(@NonNull Location location) {
-                    sendLocation(location);
-                }
-            }, Looper.getMainLooper());
-        } catch (Exception e) {
-            if (best == null) sendError("تعذر تحديث الموقع");
+
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+            try {
+                lm.getCurrentLocation(provider, null, ContextCompat.getMainExecutor(this), location -> {
+                    if (location != null) {
+                        sendLocation(location);
+                    } else if (best == null) {
+                        sendError("لم يُلتقط الموقع بعد، جرّب قرب نافذة");
+                    }
+                });
+            } catch (Exception e) {
+                if (best == null) sendError("تعذر تحديث الموقع");
+            }
+        } else {
+            try {
+                lm.requestSingleUpdate(provider, new LocationListener() {
+                    @Override
+                    public void onLocationChanged(@NonNull Location location) {
+                        sendLocation(location);
+                    }
+                }, Looper.getMainLooper());
+            } catch (Exception e) {
+                if (best == null) sendError("تعذر تحديث الموقع");
+            }
         }
     }
 
@@ -418,9 +446,7 @@ public class AdhanService extends Service {
         }
 
         String prayer = intent != null ? intent.getStringExtra(EXTRA_PRAYER) : null;
-        if (prayer == null || prayer.isEmpty()) {
-            prayer = "الصلاة";
-        }
+        if (prayer == null || prayer.isEmpty()) prayer = "الصلاة";
 
         Notification notification = buildNotification(prayer);
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
@@ -429,9 +455,7 @@ public class AdhanService extends Service {
             startForeground(NOTIF_ID, notification);
         }
 
-        if (ACTION_START_ADHAN.equals(action)) {
-            playAlert();
-        }
+        if (ACTION_START_ADHAN.equals(action)) playAlert();
         return START_NOT_STICKY;
     }
 
@@ -544,7 +568,7 @@ cat <<'EOF' > "$ROOT_DIR/app/src/main/assets/index.html"
   body{margin:0;background:radial-gradient(circle at top,#145c48 0%,var(--bg) 55%);color:var(--text);font-family:system-ui,-apple-system,"Segoe UI",Tahoma,sans-serif;min-height:100vh;padding-bottom:84px;}
   .header{padding:20px 18px 14px;text-align:center;border-bottom:1px solid rgba(212,175,55,.25);}
   .brand{font-size:26px;font-weight:800;color:var(--gold2);margin:0;}
-  .date-line{font-size:13px;color:var(--muted);margin-top:6px;}
+  .date-line{font-size:13px;color:var(--muted);margin-top:6px;min-height:18px;}
   .loc-box{margin:12px 16px 0;background:var(--card);border:1px solid rgba(212,175,55,.35);border-radius:14px;padding:12px;}
   .loc-top{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:8px;}
   .loc-status{font-size:13px;color:var(--gold2);font-weight:700;}
@@ -586,8 +610,8 @@ cat <<'EOF' > "$ROOT_DIR/app/src/main/assets/index.html"
   <div id="tab-prayers" class="tab active">
     <div class="loc-box">
       <div class="loc-top">
-        <div class="loc-status" id="locStatus">جاري تحديد موقعك...</div>
-        <button class="gps-btn" onclick="detectLocation()">تحديد موقعي GPS</button>
+        <div class="loc-status" id="locStatus">اضغط GPS لتحديد موقعك</div>
+        <button class="gps-btn" type="button" onclick="detectLocation()">تحديد موقعي GPS</button>
       </div>
       <select id="methodSelect" onchange="saveMethod()">
         <option value="mwl">طريقة الحساب: رابطة العالم الإسلامي (عالمي)</option>
@@ -603,15 +627,15 @@ cat <<'EOF' > "$ROOT_DIR/app/src/main/assets/index.html"
     </div>
     <div class="card" id="prayerList"></div>
     <div class="btn-row">
-      <button class="btn-gold" onclick="testAdhan()">اختبار إشعار الأذان</button>
-      <button class="btn-dark" onclick="stopAdhan()">إيقاف</button>
+      <button class="btn-gold" type="button" onclick="testAdhan()">اختبار إشعار الأذان</button>
+      <button class="btn-dark" type="button" onclick="stopAdhan()">إيقاف</button>
     </div>
   </div>
 
   <div id="tab-adhkar" class="tab">
     <div class="btn-row">
-      <button class="btn-gold" onclick="renderAdhkar('morning')">أذكار الصباح</button>
-      <button class="btn-dark" onclick="renderAdhkar('evening')">أذكار المساء</button>
+      <button class="btn-gold" type="button" onclick="renderAdhkar('morning')">أذكار الصباح</button>
+      <button class="btn-dark" type="button" onclick="renderAdhkar('evening')">أذكار المساء</button>
     </div>
     <div id="adhkarList"></div>
   </div>
@@ -621,26 +645,29 @@ cat <<'EOF' > "$ROOT_DIR/app/src/main/assets/index.html"
       <select id="dhikrSelect"></select>
       <div class="tasbih-btn" id="tasbihCount" onclick="incTasbih()">0</div>
       <div class="btn-row">
-        <button class="btn-dark" onclick="resetTasbih()">تصفير العداد</button>
+        <button class="btn-dark" type="button" onclick="resetTasbih()">تصفير العداد</button>
       </div>
     </div>
   </div>
 
   <nav class="nav">
-    <button class="active" onclick="showTab('prayers',this)">المواقيت</button>
-    <button onclick="showTab('adhkar',this)">الأذكار</button>
-    <button onclick="showTab('tasbih',this)">المسبحة</button>
+    <button type="button" class="active" onclick="showTab('prayers',this)">المواقيت</button>
+    <button type="button" onclick="showTab('adhkar',this)">الأذكار</button>
+    <button type="button" onclick="showTab('tasbih',this)">المسبحة</button>
   </nav>
 
 <script>
-const METHODS = {
+function getStore(k, d){ try{ var v = localStorage.getItem(k); return v === null ? d : v; }catch(e){ return d; } }
+function setStore(k, v){ try{ localStorage.setItem(k, String(v)); }catch(e){} }
+
+var METHODS = {
   mwl:   {fajr:18,   isha:17},
   egypt: {fajr:19.5, isha:17.5},
   makkah:{fajr:18.5, ishaMin:90},
   isna:  {fajr:15,   isha:15}
 };
 
-const ADHKAR = {
+var ADHKAR = {
   morning: [
     {t:'أَصْبَحْنَا وَأَصْبَحَ الْمُلْكُ لِلَّهِ، وَالْحَمْدُ لِلَّهِ، لَا إِلَهَ إِلَّا اللَّهُ وَحْدَهُ لَا شَرِيكَ لَهُ.',c:1},
     {t:'سُبْحَانَ اللَّهِ وَبِحَمْدِهِ، عَدَدَ خَلْقِهِ، وَرِضَا نَفْسِهِ، وَزِنَةَ عَرْشِهِ، وَمِدَادَ كَلِمَاتِهِ.',c:3},
@@ -655,8 +682,194 @@ const ADHKAR = {
   ]
 };
 
-const TASBIH_LIST = ['سبحان الله','الحمد لله','الله أكبر','لا إله إلا الله','أستغفر الله العظيم'];
+var TASBIH_LIST = ['سبحان الله','الحمد لله','الله أكبر','لا إله إلا الله','أستغفر الله العظيم'];
 
 function d2r(d){return d*Math.PI/180;}
 function r2d(r){return r*180/Math.PI;}
-function fixHour(a){return a-24*Math.floor
+function fixHour(a){return a-24*Math.floor(a/24);}
+function two(n){return n < 10 ? '0' + n : String(n);}
+
+function julian(y,m,d){
+  if(m<=2){y-=1;m+=12;}
+  var A=Math.floor(y/100), B=2-A+Math.floor(A/4);
+  return Math.floor(365.25*(y+4716))+Math.floor(30.6001*(m+1))+d+B-1524.5;
+}
+
+function sunPos(jd){
+  var D=jd-2451545.0;
+  var g=(357.529+0.98560028*D)%360;
+  var q=(280.459+0.98564736*D)%360;
+  var L=(q+1.915*Math.sin(d2r(g))+0.020*Math.sin(d2r(2*g)))%360;
+  var e=23.439-0.00000036*D;
+  var RA=r2d(Math.atan2(Math.cos(d2r(e))*Math.sin(d2r(L)),Math.cos(d2r(L))))/15;
+  var decl=r2d(Math.asin(Math.sin(d2r(e))*Math.sin(d2r(L))));
+  var eqt=q/15-fixHour(RA);
+  return {decl:decl,eqt:eqt};
+}
+
+function calcTimes(date,lat,lng,tz,methodKey){
+  var m=METHODS[methodKey]||METHODS.mwl;
+  var jd=julian(date.getFullYear(),date.getMonth()+1,date.getDate())-lng/(15*24);
+  var sp=sunPos(jd+0.5);
+  var noon=fixHour(12+tz-lng/15-sp.eqt);
+  function angleTime(ang){
+    var x=(-Math.sin(d2r(ang))-Math.sin(d2r(lat))*Math.sin(d2r(sp.decl)))/(Math.cos(d2r(lat))*Math.cos(d2r(sp.decl)));
+    if(x>1) x=1; if(x<-1) x=-1;
+    return r2d(Math.acos(x))/15;
+  }
+  var asrAngle=-r2d(Math.atan(1/(1+Math.tan(d2r(Math.abs(lat-sp.decl))))));
+  var maghrib=noon+angleTime(0.833);
+  var isha=m.ishaMin ? maghrib+(m.ishaMin/60) : noon+angleTime(m.isha);
+  return [
+    {name:'الفجر',h:noon-angleTime(m.fajr)},
+    {name:'الشروق',h:noon-angleTime(0.833)},
+    {name:'الظهر',h:noon},
+    {name:'العصر',h:noon+angleTime(asrAngle)},
+    {name:'المغرب',h:maghrib},
+    {name:'العشاء',h:isha}
+  ];
+}
+
+function fmt(h){
+  h=fixHour(h);
+  var hh=Math.floor(h), mm=Math.floor((h-hh)*60);
+  return two(hh)+':'+two(mm);
+}
+
+var savedLat=getStore('waqar_lat','');
+var savedLng=getStore('waqar_lng','');
+var hasSaved=(savedLat!=='' && savedLng!=='');
+var userLat=hasSaved ? parseFloat(savedLat) : 21.4225;
+var userLng=hasSaved ? parseFloat(savedLng) : 39.8262;
+
+function updateLocLabel(){
+  var el=document.getElementById('locStatus');
+  if(!el) return;
+  el.textContent=hasSaved
+    ? 'موقعي: '+userLat.toFixed(3)+', '+userLng.toFixed(3)
+    : 'اضغط GPS لتحديد موقعك (الافتراضي: مكة)';
+}
+
+window.onNativeLocation=function(lat,lng){
+  userLat=lat; userLng=lng; hasSaved=true;
+  setStore('waqar_lat',lat); setStore('waqar_lng',lng);
+  updateLocLabel(); renderPrayers();
+};
+
+window.onNativeLocationError=function(msg){
+  var el=document.getElementById('locStatus');
+  if(el) el.textContent=msg;
+};
+
+function detectLocation(){
+  var el=document.getElementById('locStatus');
+  if(el) el.textContent='جاري تحديد موقعك...';
+  try{
+    if(window.Android && window.Android.requestLocation){
+      window.Android.requestLocation();
+      return;
+    }
+  }catch(e){}
+  if(navigator.geolocation){
+    navigator.geolocation.getCurrentPosition(
+      function(p){window.onNativeLocation(p.coords.latitude,p.coords.longitude);},
+      function(){window.onNativeLocationError('يرجى السماح بصلاحية الموقع');},
+      {enableHighAccuracy:false,timeout:12000}
+    );
+  }
+}
+
+function saveMethod(){
+  setStore('waqar_method',document.getElementById('methodSelect').value);
+  renderPrayers();
+}
+
+function updateDate(){
+  var now=new Date(), hijri='', greg='';
+  try{hijri=new Intl.DateTimeFormat('ar-u-ca-islamic',{day:'numeric',month:'long',year:'numeric'}).format(now);}catch(e){}
+  try{greg=now.toLocaleDateString('ar',{weekday:'long',day:'numeric',month:'long',year:'numeric'});}catch(e){greg=now.toDateString();}
+  var dl=document.getElementById('dateLine');
+  if(dl) dl.textContent=(hijri?hijri+' • ':'')+greg;
+}
+
+function renderPrayers(){
+  try{
+    var now=new Date();
+    var tz=-now.getTimezoneOffset()/60;
+    var ms=document.getElementById('methodSelect');
+    var method=ms ? ms.value : 'mwl';
+    var times=calcTimes(now,userLat,userLng,tz,method);
+    var nowSec=now.getHours()*3600+now.getMinutes()*60+now.getSeconds();
+    var nextIdx=-1;
+    for(var i=0;i<times.length;i++){
+      if(times[i].name!=='الشروق' && times[i].h*3600>nowSec){nextIdx=i;break;}
+    }
+    if(nextIdx<0) nextIdx=0;
+    document.getElementById('nextName').textContent=times[nextIdx].name;
+    var diff=Math.floor(times[nextIdx].h*3600-nowSec);
+    if(diff<0) diff+=86400;
+    var ch=Math.floor(diff/3600), cm=Math.floor((diff%3600)/60), cs=diff%60;
+    document.getElementById('countdown').textContent=two(ch)+':'+two(cm)+':'+two(cs);
+    var html='';
+    for(var j=0;j<times.length;j++){
+      html+='<div class="prayer-row'+(j===nextIdx?' active':'')+'"><span>'+times[j].name+'</span><span class="time">'+fmt(times[j].h)+'</span></div>';
+    }
+    document.getElementById('prayerList').innerHTML=html;
+  }catch(e){
+    var el=document.getElementById('locStatus');
+    if(el) el.textContent='خطأ: '+e.message;
+  }
+}
+
+function renderAdhkar(kind){
+  var list=ADHKAR[kind]||ADHKAR.morning;
+  var html='';
+  for(var i=0;i<list.length;i++){
+    html+='<div class="dhikr-card" onclick="tapDhikr(this)"><div class="dhikr-text">'+list[i].t+'</div><div class="dhikr-foot"><span style="color:var(--muted);font-size:13px;">اضغط للعد</span><span class="count-pill" data-left="'+list[i].c+'">'+list[i].c+'</span></div></div>';
+  }
+  document.getElementById('adhkarList').innerHTML=html;
+}
+
+function tapDhikr(el){
+  var pill=el.querySelector('.count-pill');
+  var left=parseInt(pill.getAttribute('data-left'),10);
+  if(left>0){left--;pill.setAttribute('data-left',left);pill.textContent=left===0?'✓ تم':left;vibe();}
+}
+
+function showTab(name,btn){
+  var tabs=document.querySelectorAll('.tab');
+  for(var i=0;i<tabs.length;i++) tabs[i].classList.remove('active');
+  document.getElementById('tab-'+name).classList.add('active');
+  var btns=document.querySelectorAll('.nav button');
+  for(var j=0;j<btns.length;j++) btns[j].classList.remove('active');
+  btn.classList.add('active');
+}
+
+function vibe(){try{if(window.Android)window.Android.vibrate();}catch(e){}}
+function testAdhan(){try{if(window.Android)window.Android.triggerAdhan('الاختبار');}catch(e){}}
+function stopAdhan(){try{if(window.Android)window.Android.stopAdhan();}catch(e){}}
+
+var tasbih=parseInt(getStore('waqar_tasbih','0'),10)||0;
+function incTasbih(){tasbih++;setStore('waqar_tasbih',tasbih);document.getElementById('tasbihCount').textContent=tasbih;vibe();}
+function resetTasbih(){tasbih=0;setStore('waqar_tasbih',0);document.getElementById('tasbihCount').textContent=0;}
+
+var dhikrSel=document.getElementById('dhikrSelect');
+for(var k=0;k<TASBIH_LIST.length;k++){
+  var o=document.createElement('option');
+  o.textContent=TASBIH_LIST[k];
+  dhikrSel.appendChild(o);
+}
+document.getElementById('tasbihCount').textContent=tasbih;
+document.getElementById('methodSelect').value=getStore('waqar_method','mwl');
+
+updateDate();
+updateLocLabel();
+renderPrayers();
+renderAdhkar('morning');
+setInterval(renderPrayers,1000);
+</script>
+</body>
+</html>
+EOF
+
+echo "Generated $ROOT_DIR successfully."
