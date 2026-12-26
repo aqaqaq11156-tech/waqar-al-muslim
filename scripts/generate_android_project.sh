@@ -196,6 +196,9 @@ import android.content.Intent;
 import android.content.SharedPreferences;
 import android.content.pm.PackageManager;
 import android.location.Location;
+import android.location.Address;
+import android.location.Geocoder;
+
 import android.location.LocationListener;
 import android.location.LocationManager;
 import android.os.Build;
@@ -377,12 +380,31 @@ public class MainActivity extends AppCompatActivity {
         }
     }
 
-    private void sendLocation(Location loc) {
-        final String js = String.format(Locale.US,
-                "window.onNativeLocation && window.onNativeLocation(%.6f, %.6f);",
-                loc.getLatitude(), loc.getLongitude());
-        runOnUiThread(() -> webView.evaluateJavascript(js, null));
+        private void sendLocation(Location loc) {
+        final double lat = loc.getLatitude();
+        final double lon = loc.getLongitude();
+        new Thread(() -> {
+            String city = "";
+            try {
+                Geocoder g = new Geocoder(this, new Locale("ar"));
+                java.util.List<Address> list = g.getFromLocation(lat, lon, 1);
+                if (list != null && !list.isEmpty()) {
+                    Address a = list.get(0);
+                    String c = a.getLocality() != null ? a.getLocality() : (a.getSubAdminArea() != null ? a.getSubAdminArea() : a.getAdminArea());
+                    String country = a.getCountryName();
+                    if (c != null && country != null) city = c + "، " + country;
+                    else if (c != null) city = c;
+                    else if (country != null) city = country;
+                }
+            } catch (Exception ignored) {}
+            final String safeCity = city.replace("'", "");
+            final String js = String.format(Locale.US,
+                "window.onNativeLocation && window.onNativeLocation(%.6f, %.6f, '%s');",
+                lat, lon, safeCity);
+            runOnUiThread(() -> webView.evaluateJavascript(js, null));
+        }).start();
     }
+
 
     private void sendError(String msg) {
         final String safe = msg.replace("'", "");
