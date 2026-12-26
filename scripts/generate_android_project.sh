@@ -590,3 +590,54 @@ public class MainActivity extends AppCompatActivity {
     }
 }
 EOF
+cat <<'EOF' > "$ROOT_DIR/app/src/main/java/com/waqar/almuslim/AdhanService.java"
+package com.waqar.almuslim;
+
+import android.app.AlarmManager;
+import android.app.Notification;
+import android.app.NotificationChannel;
+import android.app.NotificationManager;
+import android.app.PendingIntent;
+import android.app.Service;
+import android.content.Context;
+import android.content.Intent;
+import android.content.pm.ServiceInfo;
+import android.media.AudioManager;
+import android.media.Ringtone;
+import android.media.RingtoneManager;
+import android.net.Uri;
+import android.os.Build;
+import android.os.IBinder;
+import androidx.core.app.NotificationCompat;
+
+public class AdhanService extends Service {
+    public static final String CHANNEL_ADHAN = "waqar_adhan_channel";
+    public static final String CHANNEL_REMINDER = "waqar_reminder_channel";
+    public static final String ACTION_START_ADHAN = "com.waqar.almuslim.START_ADHAN";
+    public static final String ACTION_STOP_ADHAN = "com.waqar.almuslim.STOP_ADHAN";
+    public static final String ACTION_RESTORE_RINGER = "com.waqar.almuslim.RESTORE_RINGER";
+    public static final String EXTRA_PRAYER = "prayer_name";
+    private static final int NOTIF_ID = 1001;
+    private Ringtone ringtone;
+
+    @Override
+    public void onCreate() {
+        super.onCreate();
+        createChannels();
+    }
+
+    @Override
+    public int onStartCommand(Intent intent, int flags, int startId) {
+        String action = intent != null ? intent.getAction() : null;
+        if (ACTION_STOP_ADHAN.equals(action) || ACTION_RESTORE_RINGER.equals(action)) {
+            stopRingtone();
+            restoreNormalRinger();
+            stopForeground(true);
+            stopSelf();
+            return START_NOT_STICKY;
+        }
+
+        String prayer = intent != null ? intent.getStringExtra(EXTRA_PRAYER) : null;
+        if (prayer == null || prayer.isEmpty()) prayer = "الصلاة";
+        String mode = intent != null ? intent.getStringExtra(PrayerAlarmReceiver.EXTRA_MODE) : "none";
+        int durationMin = intent != null ? intent.getIntExtra(PrayerAlarmReceiver.EXTRA_DURATION, 
