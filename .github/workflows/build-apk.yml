@@ -1,16 +1,9 @@
-name: Build Debug APK
+name: Build Waqar Al-Muslim APK
 
 on:
-  workflow_dispatch:
   push:
     branches: [ main ]
-    paths:
-      - 'android_build/**'
-      - 'scripts/generate_android_project.sh'
-      - '.github/workflows/build-apk.yml'
-
-permissions:
-  contents: read
+  workflow_dispatch:
 
 jobs:
   build:
@@ -23,28 +16,57 @@ jobs:
       - name: Set up JDK 17
         uses: actions/setup-java@v4
         with:
-          distribution: temurin
           java-version: '17'
+          distribution: 'temurin'
 
-      - name: Generate project if missing
+      - name: Validate and run generator script
         run: |
-          if [ ! -f android_build/settings.gradle ] && [ -f scripts/generate_android_project.sh ]; then
-            chmod +x scripts/generate_android_project.sh
-            ./scripts/generate_android_project.sh
-          fi
+          set -euo pipefail
+          test -f scripts/generate_android_project.sh
+          bash -n scripts/generate_android_project.sh
+          chmod +x scripts/generate_android_project.sh
+          ./scripts/generate_android_project.sh
 
-      - name: Set up Gradle
-        uses: gradle/actions/setup-gradle@v4
-        with:
-          gradle-version: '8.2'
+      - name: Verify Gradle 8.7 Wrapper and build APK
+        run: |
+          set -euo pipefail
+          cd android_build
+          test -f gradlew
+          test -f gradlew.bat
+          test -s gradle/wrapper/gradle-wrapper.jar
+          test -f gradle/wrapper/gradle-wrapper.properties
+          chmod +x gradlew
+          ./gradlew --version
+          ./gradlew clean
+          ./gradlew testDebugUnitTest
+          ./gradlew lintDebug
+          ./gradlew assembleDebug
+          test -s app/build/outputs/apk/debug/app-debug.apk
 
-      - name: Build Debug APK
-        working-directory: android_build
-        run: gradle assembleDebug --stacktrace
+      - name: Package clean source ZIP
+        run: |
+          set -euo pipefail
+          zip -r Waqar-Al-Muslim-Source.zip android_build -x "android_build/app/build/*" "android_build/.gradle/*"
 
-      - name: Upload APK Artifact
+      - name: Upload Debug APK
         uses: actions/upload-artifact@v4
         with:
-          name: waqar-al-muslim-debug-apk
-          path: android_build/app/build/outputs/apk/debug/*.apk
+          name: Waqar-Al-Muslim-Debug-APK
+          path: android_build/app/build/outputs/apk/debug/app-debug.apk
+          if-no-files-found: error
+
+      - name: Upload Test & Lint Reports
+        uses: actions/upload-artifact@v4
+        with:
+          name: Waqar-Al-Muslim-Reports
+          path: |
+            android_build/app/build/reports/tests/testDebugUnitTest/
+            android_build/app/build/reports/lint-results-debug.html
+          if-no-files-found: error
+
+      - name: Upload Source ZIP
+        uses: actions/upload-artifact@v4
+        with:
+          name: Waqar-Al-Muslim-Source-ZIP
+          path: Waqar-Al-Muslim-Source.zip
           if-no-files-found: error
