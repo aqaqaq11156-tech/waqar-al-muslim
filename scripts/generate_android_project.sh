@@ -621,4 +621,4 @@ cat <<'EOF' > "$ROOT_DIR/app/src/main/res/layout/activity_main.xml"
                     android:text="نبذة عن التطبيق" />
 
                 <Button
-                    
+                    .
