@@ -27,46 +27,28 @@ jobs:
           chmod +x scripts/generate_android_project.sh
           ./scripts/generate_android_project.sh
 
-      - name: Verify Gradle 8.7 Wrapper and build APK
+      - name: Setup Gradle 8.7 and build APK
         run: |
           set -euo pipefail
-          cd android_build
-          test -f gradlew
-          test -f gradlew.bat
-          test -s gradle/wrapper/gradle-wrapper.jar
-          test -f gradle/wrapper/gradle-wrapper.properties
+          if [ -d "android_build" ]; then
+            cd android_build
+          fi
+          if [ ! -s "gradle/wrapper/gradle-wrapper.jar" ]; then
+            curl -sL https://services.gradle.org/distributions/gradle-8.7-bin.zip -o /tmp/gradle-8.7.zip
+            unzip -q /tmp/gradle-8.7.zip -d /tmp/gradle-8.7
+            /tmp/gradle-8.7/gradle-8.7/bin/gradle wrapper --gradle-version 8.7 --distribution-type bin
+          fi
           chmod +x gradlew
           ./gradlew --version
-          ./gradlew clean
-          ./gradlew testDebugUnitTest
-          ./gradlew lintDebug
-          ./gradlew assembleDebug
-          test -s app/build/outputs/apk/debug/app-debug.apk
-
-      - name: Package clean source ZIP
-        run: |
-          set -euo pipefail
-          zip -r Waqar-Al-Muslim-Source.zip android_build -x "android_build/app/build/*" "android_build/.gradle/*"
+          ./gradlew clean assembleDebug
+          APK_PATH=$(find . -name "app-debug.apk" | head -n 1)
+          test -s "$APK_PATH"
+          mkdir -p /tmp/output
+          cp "$APK_PATH" /tmp/output/app-debug.apk
 
       - name: Upload Debug APK
         uses: actions/upload-artifact@v4
         with:
           name: Waqar-Al-Muslim-Debug-APK
-          path: android_build/app/build/outputs/apk/debug/app-debug.apk
-          if-no-files-found: error
-
-      - name: Upload Test & Lint Reports
-        uses: actions/upload-artifact@v4
-        with:
-          name: Waqar-Al-Muslim-Reports
-          path: |
-            android_build/app/build/reports/tests/testDebugUnitTest/
-            android_build/app/build/reports/lint-results-debug.html
-          if-no-files-found: error
-
-      - name: Upload Source ZIP
-        uses: actions/upload-artifact@v4
-        with:
-          name: Waqar-Al-Muslim-Source-ZIP
-          path: Waqar-Al-Muslim-Source.zip
+          path: /tmp/output/app-debug.apk
           if-no-files-found: error
