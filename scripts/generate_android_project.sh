@@ -1,123 +1,201 @@
 WAQAR AL-MUSLIM (وقار المسلم)
 
-COMPLETE MASTER SPECIFICATION & EXECUTION CONTRACT
+COMPLETE REBUILD AND DELIVERY CONTRACT
 
-0. ROLE AND OBJECTIVE
+Corrected Version — Script, Native Android Project, GPS Gate, APK and GitHub Actions
 
-Act as a senior Android engineer, software architect, UI/UX designer, QA engineer, and CI/CD engineer.
+0. YOUR ROLE
 
-Your task is to inspect, repair, complete, and deliver the existing Waqar Al-Muslim (وقار المسلم) project as a real, working Android application.
+Act as a senior Android developer, software architect, UI/UX designer, build engineer, QA engineer, and CI/CD engineer.
 
-The final deliverables must include:
+Your assignment is to rebuild and deliver the complete Android application Waqar Al-Muslim (وقار المسلم) from the existing repository.
 
-1. A complete Android Studio project.
-2. A genuine installable Debug APK.
-3. The complete project source code.
-4. A ZIP archive containing the source project.
-5. A working GitHub Actions build pipeline.
-6. Clear build and installation instructions in Arabic.
+The previous build failed because "scripts/generate_android_project.sh" started with plain title text instead of a valid Bash shebang.
 
-Do not merely explain how to build the application. Perform the actual implementation in the available repository and build environment.
+You must correct this problem and inspect the entire project before rebuilding.
+
+Do not simply provide instructions. Perform the actual implementation using the available repository and build environment.
+
+The objective is to deliver:
+
+1. A complete native Android Studio project.
+2. A real installable Debug APK.
+3. A complete source-code ZIP archive.
+4. A functioning GitHub Actions workflow.
+5. Correct mandatory GPS and location-permission handling.
+6. A tested and documented application.
 
 ---
 
-1. NON-NEGOTIABLE EXECUTION RULES
+1. CRITICAL PREVIOUS BUILD ERROR — MUST BE FIXED FIRST
 
-1. Inspect the entire existing repository before changing anything.
-2. Preserve useful existing code and assets where appropriate.
-3. Identify incomplete, incorrect, duplicated, or nonfunctional components.
-4. Repair the actual source files, not just the GitHub Actions workflow.
-5. Do not create a fake project that only appears successful in GitHub Actions.
-6. Do not deliver a WebView-only application as the final product.
-7. Do not use placeholder screens, fake buttons, simulated functionality, or unfinished TODO sections.
-8. Every visible button must perform its stated function.
-9. Do not silently ignore errors.
-10. Do not use "|| true" to hide failures.
-11. Do not use dynamic dependency versions such as "+".
-12. Do not claim that an APK was generated unless the APK actually exists and has been verified.
-13. Do not claim that a feature works on a physical phone unless it has actually been tested on a physical device.
-14. If a feature cannot be completed because of an Android restriction, explain the limitation and implement the best legitimate alternative.
-15. Do not remove existing functionality without a documented reason.
-16. Do not stop after creating Gradle files or the GitHub workflow. Complete the application.
+The previous GitHub Actions build failed with:
 
-2. APPLICATION IDENTITY AND TECHNICAL BASELINE
+Run if [ ! -f android_build/settings.gradle ] && [ -f scripts/generate_android_project.sh ]; then
+./scripts/generate_android_project.sh: line 1: syntax error near unexpected token `('
+./scripts/generate_android_project.sh: line 1: `WAQAR AL-MUSLIM (وقار المسلم)'
+Error: Process completed with exit code 2.
 
-Application name: وقار المسلم
+The cause is that the first line of the shell script contains ordinary text rather than a Bash interpreter declaration.
 
-English name: Waqar Al-Muslim
+Mandatory correction
+
+The first lines of "scripts/generate_android_project.sh" must be:
+
+#!/usr/bin/env bash
+# WAQAR AL-MUSLIM (وقار المسلم)
+set -euo pipefail
+
+Never put a project title, description, Markdown heading, or ordinary text before the shebang.
+
+All descriptive text inside the shell script must be written as valid shell comments beginning with "#".
+
+Script validation
+
+Before executing the generator:
+
+bash -n scripts/generate_android_project.sh
+
+If validation fails, stop immediately and fix the script.
+
+Then execute:
+
+chmod +x scripts/generate_android_project.sh
+./scripts/generate_android_project.sh
+
+Check the exit code and inspect the generated files.
+
+Do not assume that a script succeeded simply because it started.
+
+Additional script requirements
+
+- Use Unix LF line endings.
+- Use valid Bash syntax.
+- Quote variables and file paths.
+- Use "set -euo pipefail".
+- Check required directories before writing files.
+- Report errors clearly.
+- Do not hide failures.
+- Do not use "|| true".
+- Do not place Markdown fences inside the actual shell script.
+- Do not include unescaped shell syntax that causes parsing errors.
+- Do not write HTML, Java, XML, or Markdown directly into Bash commands without correctly using quoted heredocs.
+- Use "<<'EOF'" for heredocs containing code that must not undergo shell variable expansion.
+- Verify all generated files after creation.
+
+Repository path consistency
+
+The previous workflow checks:
+
+"android_build/settings.gradle"
+
+The generator must create the project in the exact directory expected by the workflow.
+
+Use one consistent project root:
+
+"android_build/"
+
+All Android project files must be placed inside that directory.
+
+The generator, workflow, Gradle commands, APK verification, and artifact upload must all use the same project root.
+
+Do not generate files in the repository root while the workflow expects them under "android_build/".
+
+Do not silently change paths.
+
+---
+
+2. NON-NEGOTIABLE EXECUTION RULES
+
+1. Inspect the entire existing repository before making changes.
+2. Inspect "scripts/generate_android_project.sh".
+3. Inspect the existing GitHub Actions workflow.
+4. Identify all current project directories and files.
+5. Repair the actual source code.
+6. Preserve useful existing functionality and assets.
+7. Rebuild the application using a consistent project structure.
+8. Do not deliver a WebView-only application.
+9. Do not create fake buttons or simulated features.
+10. Do not leave TODOs, unfinished stubs, or placeholder functionality.
+11. Do not silently ignore compilation errors.
+12. Do not use dynamic dependency versions such as "+".
+13. Do not use commands that conceal build failures.
+14. Do not claim that an APK exists unless it has been generated and verified.
+15. Do not claim that a feature works on a real phone unless it has been physically tested.
+16. If a feature cannot be implemented because of an Android restriction, explain the restriction and implement a legitimate alternative.
+17. Do not stop after repairing the shell script.
+18. Continue until the complete Android project has been built and verified.
+
+---
+
+3. APPLICATION IDENTITY AND TECHNICAL STACK
+
+Application name:
+
+وقار المسلم
+
+English name:
+
+Waqar Al-Muslim
 
 Package name:
 
 "com.waqar.almuslim"
 
-Use the following stable baseline, checking actual compatibility between all versions:
+Use this fixed technical baseline, verifying compatibility:
 
-- Android application: Native Android.
-- Programming language: Java 17.
-- Android Gradle Plugin: 8.6.1.
-- Gradle Wrapper: 8.7.
-- Compile SDK: 35.
-- Target SDK: 35.
-- Minimum SDK: 23.
-- Build Tools: 35.0.0.
-- AndroidX libraries with pinned compatible versions.
+Component| Version
+Programming language| Java 17
+Android Gradle Plugin| 8.6.1
+Gradle Wrapper| 8.7
+Compile SDK| 35
+Target SDK| 35
+Minimum SDK| 23
+Build Tools| 35.0.0
 
-Use a complete Gradle Wrapper.
+Use AndroidX and compatible, pinned dependency versions.
 
-The final project must contain:
+If a version causes a genuine compatibility problem, diagnose it and make a documented correction.
 
-- "gradlew"
-- "gradlew.bat"
-- "gradle/wrapper/gradle-wrapper.jar"
-- "gradle/wrapper/gradle-wrapper.properties"
-- "settings.gradle"
-- Root "build.gradle"
-- "gradle.properties"
-- "app/build.gradle"
-- AndroidManifest.xml
-- All Java source files.
-- All required layouts, drawables, values, fonts, and assets.
-- Required tests.
-- GitHub Actions workflow.
-- README documentation.
+Do not randomly change versions.
 
-If a baseline version causes a genuine compatibility problem, diagnose it and select a compatible fixed version. Document the change.
+---
 
-3. NATIVE ANDROID ARCHITECTURE
+4. NATIVE ANDROID ARCHITECTURE
 
-The final application must be a genuine native Android application.
+The final product must be a genuine native Android application.
+
+Do not use a WebView containing an HTML page as the primary application.
 
 Use native Android components for:
 
-- Main screens.
+- Application screens.
 - Navigation.
-- Prayer-time display.
 - Location permissions.
-- Location services.
+- GPS checks.
+- Prayer-time calculations.
 - Notifications.
 - Alarm scheduling.
 - Adhan playback.
+- Silence mode.
 - Vibration.
 - Prayer-specific settings.
 - Quranic content.
 - Adhkar.
-- Qibla functionality.
-- Persistent settings.
+- Tasbih.
+- Qibla compass.
+- Local data persistence.
 
-Do not use a WebView containing an HTML page as the primary application architecture.
-
-Do not use JavaScript browser APIs as a replacement for native Android location, alarms, notifications, or vibration APIs.
-
-A WebView may only be used for a clearly justified optional feature. It must not replace the native application.
-
-Use a clean, maintainable architecture. Separate the application into suitable components, such as:
+Use an organized architecture with separate components where appropriate:
 
 - MainActivity
-- LocationManager or LocationRepository
+- LocationRepository
+- LocationPermissionManager
 - PrayerTimesCalculator
 - PrayerSettingsRepository
 - PrayerAlarmScheduler
 - PrayerAlarmReceiver
+- BootReceiver
 - AdhanService
 - NotificationHelper
 - QuranRepository
@@ -125,260 +203,242 @@ Use a clean, maintainable architecture. Separate the application into suitable c
 - QiblaCalculator
 - PreferencesRepository
 
-Use suitable AndroidX lifecycle and persistence components where needed.
+The project must compile as a real Android application.
 
 ---
 
-4. MANDATORY GPS AND LOCATION GATE — CRITICAL REQUIREMENT
+5. MANDATORY GPS AND LOCATION GATE
 
-The application must not allow the user to enter its main features until location services are enabled, the required location permission is granted, and a valid location has been obtained.
+The user must not enter the main application until location services are enabled, the required location permission is granted, and the application has successfully obtained a valid location.
 
-This requirement is mandatory and must be implemented in native Android code.
+This is a mandatory requirement.
 
-4.1 First launch
+5.1 First launch
 
-When the application opens for the first time:
+On application launch:
 
-1. Check whether Android location permission has been granted.
-2. Check whether the device location service is enabled.
-3. Check whether precise location permission is available.
-4. Request the necessary location permission using the official Android permission system.
-5. Obtain a real device location.
-6. Calculate prayer times using the obtained coordinates.
-7. Only then allow access to the main application.
+1. Check location permissions.
+2. Check whether Android location services are enabled.
+3. Check precise-location permission.
+4. Request the necessary permissions.
+5. Obtain an actual device location.
+6. Calculate prayer times from the obtained coordinates.
+7. Allow access to the main application only after successful completion.
 
-4.2 If GPS or location services are disabled
+5.2 If GPS is disabled
 
-Display a mandatory Arabic dialog.
-
-Suggested Arabic text:
+Display a mandatory Arabic dialog:
 
 العنوان: تفعيل الموقع مطلوب
 
-الرسالة:
-
 "يحتاج تطبيق وقار المسلم إلى تفعيل خدمة الموقع لتحديد مواقيت الصلاة بدقة حسب موقعك الحالي. يرجى فتح إعدادات الموقع وتفعيلها للمتابعة."
 
-The dialog must contain:
+Buttons:
 
-- Button: فتح إعدادات الموقع
-- Button: إغلاق التطبيق
+- فتح إعدادات الموقع
+- إغلاق التطبيق
 
 Behavior:
 
-- The dialog must not be dismissible by tapping outside it.
+- The dialog must not be dismissed by tapping outside it.
 - The Android Back button must not bypass it.
-- The user must not enter the main application while location services remain disabled.
-- The first button must open the real Android location settings screen.
+- The main application must remain inaccessible.
+- The location-settings button must open the actual Android location settings.
 - Use "Settings.ACTION_LOCATION_SOURCE_SETTINGS".
-- If that intent is unavailable, use a valid system settings fallback.
-- When the user returns to the application, immediately check the location service again.
-- If it is still disabled, show the mandatory dialog again.
-- If enabled, continue to the permission and location acquisition checks.
-- The exit button must close the application.
+- Provide a legitimate fallback if that settings intent is unavailable.
+- Recheck location immediately when the user returns.
+- If location remains disabled, show the dialog again.
+- If location becomes enabled, continue the permission and location acquisition process.
+- The exit button closes the application.
 
-Never claim that an application can silently enable the phone's GPS. Android requires the user to enable location services through the system interface.
+Android does not permit ordinary applications to silently turn on GPS. The user must enable it through the system interface.
 
-4.3 If location permission is denied
+5.3 If permission is denied
 
-Use Android's official runtime permission request flow.
-
-Request the appropriate permissions:
+Request:
 
 - "ACCESS_FINE_LOCATION"
 - "ACCESS_COARSE_LOCATION"
 
-The application requires precise location for its normal location-based prayer calculations.
+Precise location is required for the application's intended location accuracy.
 
-If the user grants approximate location only, explain that precise location is required for the intended accuracy and guide the user to the application's Android permission settings.
+If the user grants approximate location only:
 
-If permission is denied:
+- Explain the limitation.
+- Ask the user to grant precise location.
+- Provide access to the application's permission settings.
+- Do not falsely claim that precise location was granted.
 
-- Do not display fabricated coordinates.
-- Do not pretend that location was obtained.
-- Do not calculate and present the user's current prayer times as if GPS succeeded.
-- Display a clear Arabic explanation.
-- Provide a button to open the application's system permission settings when necessary.
-- Recheck permission after returning to the application.
+If permission is permanently denied:
 
-If permission is permanently denied, explain how to enable it manually in Android settings.
+- Explain how to enable it through Android settings.
+- Do not repeatedly trigger an unusable permission request.
 
-4.4 Obtaining the actual location
+5.4 Obtain an actual location
 
-Use a proper native Android location solution.
+Use a proper native Android location provider.
 
-Preferred approach:
-
-- Google Play services Fused Location Provider, if available and compatible.
-- Otherwise, a suitable native Android location provider.
+Prefer Google Play services Fused Location Provider when available, with a suitable native Android fallback where appropriate.
 
 Requirements:
 
-- Request a fresh location.
-- Prefer accurate coordinates.
-- Handle location timeout.
+- Obtain actual coordinates.
+- Prefer an accurate current fix.
+- Handle timeouts.
 - Handle unavailable providers.
-- Handle devices without an available GPS fix.
-- Handle disabled network location.
-- Handle permission revocation while the app is running.
-- Never use a hardcoded latitude or longitude as the user's real location.
-- Never use an assumed city as a substitute for a successful location fix.
+- Handle disabled GPS.
+- Handle permission revocation.
+- Never use hardcoded coordinates as the user's current location.
+- Never substitute an assumed city for a successful location fix.
 
-If location acquisition fails, keep the application blocked from its main features and show:
+If location acquisition fails, display:
 
-تعذر تحديد موقعك الحالي. تحقق من تشغيل الموقع وصلاحيات التطبيق ثم أعد المحاولة.
+"تعذر تحديد موقعك الحالي. تحقق من تشغيل الموقع وصلاحيات التطبيق ثم أعد المحاولة."
 
-Provide a إعادة المحاولة button.
+Provide:
 
-4.5 Recheck location continuously
+إعادة المحاولة
 
-Recheck the location state:
+Do not allow entry to the main application until the required location conditions are met.
 
-- On every application launch.
-- Whenever MainActivity resumes.
+5.5 Continuous checks
+
+Recheck location:
+
+- On every launch.
+- On every Activity resume.
 - After returning from Android settings.
-- After a permission result.
-- When the user returns from the background.
-- When the device location service is disabled while the application is running.
+- After permission results.
+- After returning from the background.
+- When the user disables GPS while the application is running.
 
-If location services are disabled after the application has already opened, immediately display the mandatory location dialog again.
+If location services are disabled, block access to the main features and display the mandatory dialog again.
 
-If the permission is revoked, immediately block location-dependent features and request permission again.
+5.6 Location privacy
 
-4.6 Location privacy
+- Do not upload coordinates to a remote server.
+- Do not track location unnecessarily in the background.
+- Keep location information locally.
+- Request only necessary permissions.
+- Do not expose coordinates in public logs.
 
-- Do not upload the user's coordinates to a remote server.
-- Do not collect location in the background unless an explicitly necessary feature requires it and the user has been informed.
-- Keep location data locally.
-- Use the minimum permissions necessary.
-- Explain why location is needed.
-- Do not expose the user's coordinates in public logs.
+5.7 GPS acceptance tests
 
-4.7 Location acceptance tests
-
-The following tests are mandatory:
+Test all of the following:
 
 1. First installation with GPS disabled.
 2. First installation with GPS enabled.
 3. Permission granted.
 4. Permission denied.
-5. Approximate permission only.
-6. Precise permission granted.
+5. Approximate location only.
+6. Precise location granted.
 7. GPS disabled while the application is open.
 8. GPS disabled while the application is in the background.
-9. User returns from location settings without enabling GPS.
-10. User enables GPS and returns.
+9. Returning from settings without enabling GPS.
+10. Enabling GPS and returning.
 11. Location acquisition timeout.
 12. Location provider unavailable.
-13. Permission revoked through Android settings.
+13. Permission revoked in Android settings.
 
-The main application must remain inaccessible until all required location conditions are satisfied.
+The main application must remain inaccessible until the required conditions are satisfied.
 
 ---
 
-5. VISUAL IDENTITY AND DESIGN
+6. DESIGN AND VISUAL IDENTITY
 
-Create a premium, elegant Islamic visual identity.
+Create a premium Islamic visual identity.
 
-Primary colors:
+Colors:
 
 - Dark emerald green.
 - Ivory white.
 - Polished gold.
-- Subtle stone and marble textures.
+- White marble and stone textures.
 
-Visual style:
+Design elements:
 
-- White ivory marble backgrounds.
-- Dark emerald panels.
-- Carefully applied polished gold accents.
 - Elegant Islamic geometric patterns.
 - Refined mihrab-inspired arches.
-- Subtle three-dimensional depth.
-- Carefully controlled shadows and lighting.
-- Professional typography.
-- Excellent Arabic readability.
-- Proper right-to-left layout.
+- Subtle 3D depth.
+- Controlled shadows.
+- Professional Arabic typography.
+- Clear RTL layout.
+- Premium visual hierarchy.
 
 Avoid:
 
-- Cheap generic Islamic templates.
+- Cheap generic templates.
 - Excessive decoration.
 - Overly bright colors.
 - Crowded layouts.
-- Unnecessary animation.
-- Hexagrams or Star of David symbols.
+- Star of David or hexagram symbols.
 - Political symbols.
-- Unrelated religious imagery.
+- Inappropriate religious imagery.
 
-The application must look professionally designed, not like a basic HTML page.
+The application must look like a professionally designed Android product.
 
-6. APPLICATION ICON
+---
 
-Create an original, premium 3D-style icon for Waqar Al-Muslim.
+7. APPLICATION ICON
+
+Create an original premium 3D-style icon.
 
 Requirements:
 
-- Square Android adaptive icon.
-- Correct Android icon asset sizes.
-- Distinctive emerald and gold appearance.
-- Clear silhouette.
+- Android adaptive icon.
+- Correct Android launcher asset sizes.
+- Emerald and polished gold.
+- Distinctive silhouette.
 - Subtle three-dimensional depth.
-- Professional lighting.
-- Suitable contrast at small sizes.
-- No text that becomes unreadable.
-- No Star of David or inappropriate symbols.
+- Good contrast at small sizes.
+- No unreadable text.
+- No inappropriate symbols.
 
-Provide both adaptive icon resources and legacy launcher icon resources.
+Include adaptive and legacy launcher resources.
 
-7. MAIN DASHBOARD
+---
 
-The main screen must display:
+8. MAIN DASHBOARD
+
+Display:
 
 1. Application identity.
-2. Current Hijri date.
-3. Current Gregorian date.
-4. Current location or city.
-5. Current local time.
-6. All five daily prayer times.
+2. Hijri date.
+3. Gregorian date.
+4. Actual current location.
+5. Local time.
+6. Five daily prayer times.
 7. Sunrise time.
-8. Next prayer name.
+8. Next prayer.
 9. Next prayer time.
-10. Live countdown to the next prayer.
-11. Current notification and alarm status.
+10. Live countdown.
+11. Notification and alarm status.
 12. Daily Quran verse.
 
-The dashboard must update appropriately when:
+Update the dashboard when the date, location, time zone, calculation method, or manual adjustments change.
 
-- The date changes.
-- The location changes.
-- The time zone changes.
-- The user changes the calculation method.
-- The user modifies prayer-time adjustments.
+Never display invented information.
 
-Do not display incorrect or invented information.
+---
 
-8. PRAYER TIME CALCULATIONS
+9. PRAYER TIME CALCULATIONS
 
-Implement genuine astronomical prayer-time calculations.
+Implement genuine astronomical calculations.
 
-Support recognized calculation methods, including:
+Support:
 
 - Muslim World League.
 - Egyptian General Authority of Survey.
 - Umm al-Qura.
 - Islamic Society of North America.
 
-Allow the user to select a calculation method.
+Allow selection of:
 
-Also support:
-
-- Asr calculation method.
-- Correct local time zone.
-- Daylight saving changes where applicable.
+- Calculation method.
+- Asr method.
 - Manual prayer-time adjustments.
-- Automatic recalculation after location changes.
-- Offline calculation after a valid location has been obtained.
+
+Support correct time zones and daylight-saving changes.
 
 Calculate:
 
@@ -389,37 +449,35 @@ Calculate:
 - Maghrib.
 - Isha.
 
-Use a verified calculation implementation or a properly implemented and tested astronomical algorithm.
+Use a verified calculation implementation.
 
 Do not use arbitrary fixed times.
 
-Do not assume that the user's city is always the same.
+Do not assume a permanent city.
 
-Save the last valid calculated prayer times locally so that they remain available during temporary network or GPS interruptions, subject to the location and privacy rules above.
+Save the last valid prayer times locally for temporary interruptions. Clearly distinguish saved times from newly calculated times.
 
-Clearly distinguish saved previous times from newly calculated current times.
+---
 
-9. INDEPENDENT SETTINGS FOR EACH PRAYER
+10. INDIVIDUAL PRAYER SETTINGS
 
-Every prayer must have its own settings page.
+Every prayer must have an independent settings page.
 
-Provide independent controls for:
+Controls:
 
-- Enable or disable notification.
+- Enable or disable notifications.
 - Enable or disable Adhan.
-- Enable or disable silence mode.
+- Enable or disable silence.
 - Enable or disable vibration.
-- Configure silence duration.
-- Configure vibration duration.
-- Manually adjust the prayer time.
-- Restore the automatically calculated time.
+- Set silence duration.
+- Set vibration duration.
+- Adjust prayer time manually.
+- Restore calculated prayer time.
 - Save settings.
-
-The settings for one prayer must never unintentionally change another prayer.
 
 Default durations:
 
-Prayer| Default duration
+Prayer| Duration
 Fajr| 35 minutes
 Dhuhr| 25 minutes
 Asr| 25 minutes
@@ -427,124 +485,124 @@ Maghrib| 25 minutes
 Isha| 25 minutes
 Sunrise| Notification only
 
-Add a global button:
+Add a global restore-defaults button with confirmation.
 
-استعادة الإعدادات الافتراضية
+Settings for one prayer must never unintentionally affect another prayer.
 
-It must restore the intended default settings after user confirmation.
+---
 
-10. SILENCE AND VIBRATION CONTROLS
+11. SILENCE AND VIBRATION
 
-Silence and vibration must be completely independent.
+Silence and vibration must work independently.
 
-Important behavior:
+Rules:
 
-- Enabling silence must not automatically enable vibration.
-- Enabling vibration must not automatically enable silence.
-- Each control must save its own state.
-- Each control must display its own active or inactive state.
-- When the silence option is enabled, only its own control should illuminate green.
-- When the vibration option is enabled, only its own control should illuminate green.
+- Enabling silence must not enable vibration.
+- Enabling vibration must not enable silence.
+- Each option saves its own state.
+- Each option has its own active visual state.
+- Only the selected control illuminates green.
 
-Implement the actual behavior, not merely a visual indicator.
+Implement real Android behavior.
 
-Respect Android's permission and system restrictions.
+Silence
 
-For silence mode:
+Use the appropriate Android Do Not Disturb APIs.
 
-- Use the appropriate Android Do Not Disturb APIs.
 - Check notification policy access.
-- Request the necessary user authorization.
-- Never bypass Android security restrictions.
-- Never claim that the phone is silent if the system did not allow the operation.
-- Restore the previous device state safely after the configured duration.
-- Avoid changing the user's global sound settings unnecessarily.
+- Request user authorization.
+- Never bypass system restrictions.
+- Restore the previous device state safely.
+- Respect the configured duration.
+- Avoid unnecessary global sound-setting changes.
 
-For vibration:
+Vibration
 
-- Use native Android vibration APIs.
-- Check device vibration availability.
-- Respect user settings.
-- Stop vibration at the configured end time.
-- Do not run unnecessary background vibration.
+Use native Android vibration APIs.
 
-If Android prevents the requested action, show a clear explanation and offer the relevant system settings.
+- Check hardware availability.
+- Respect device settings.
+- Stop vibration after the configured duration.
+- Avoid unnecessary background execution.
 
-11. ADHAN PLAYBACK
+If Android prevents an action, explain why and provide the relevant settings shortcut.
 
-Implement real local Adhan playback.
+Never display a successful status when the requested operation was blocked.
+
+---
+
+12. ADHAN PLAYBACK
+
+Implement actual local Adhan playback.
 
 Requirements:
 
-- Use an appropriately licensed audio file.
-- Include the audio asset in the project.
-- Do not depend on an unverified remote audio URL.
-- Provide a manual Adhan test button.
-- Provide a stop button.
+- Include a properly licensed audio file.
+- Do not depend on an unverified remote URL.
+- Add a manual test button.
+- Add a stop button.
 - Respect individual prayer Adhan settings.
 - Prevent duplicate playback.
 - Handle audio interruptions.
-- Handle service lifecycle correctly.
+- Manage service lifecycle correctly.
 - Stop playback when requested.
-- Use a suitable foreground service when required by Android.
+- Use the appropriate foreground service when required.
 
-Do not use the default notification ringtone as a substitute for a real Adhan recording.
+Do not substitute the default notification ringtone for an Adhan recording.
 
-Create the necessary notification channel.
+Use the correct notification channel and Android foreground-service configuration.
 
-Use the correct foreground service type and permissions for the selected Android version.
+---
 
-12. PRAYER NOTIFICATIONS AND ALARMS
+13. NOTIFICATIONS AND ALARMS
 
-Implement genuine Android notifications and scheduled alarms.
-
-Required behavior:
-
-- Schedule each enabled prayer notification.
-- Schedule Adhan playback only when enabled.
-- Schedule silence and vibration actions independently.
-- Provide a reminder 30 minutes before each prayer.
-- Prevent duplicate alarms.
-- Recalculate and reschedule when prayer times change.
-- Reschedule after device reboot.
-- Reschedule after time-zone changes.
-- Reschedule after system date changes.
-- Reschedule after location changes.
-- Respect battery optimization and background execution restrictions.
-
-Use Android AlarmManager and suitable PendingIntent flags.
-
-Use exact alarms only when the relevant Android permission or special access is available and justified.
-
-If exact alarm access is unavailable, provide a suitable fallback and explain the limitation.
-
-Do not claim that every alarm will execute at an exact second on every Android device.
-
-13. DAILY QURAN VERSE
-
-Add a dedicated daily Quran verse section.
+Implement genuine Android alarms and notifications.
 
 Requirements:
 
-- Use authentic Quranic text.
-- Include the Surah name.
-- Include the verse number.
-- Use a verified Quranic source.
-- Avoid transcription errors.
-- Provide a copy button.
-- Save the daily verse locally.
-- Keep the same verse throughout the current day.
-- Change the verse when the next day begins.
-- Do not randomly change the verse every time the user opens the application.
-- Work offline using bundled content.
+- Schedule enabled prayer notifications.
+- Schedule Adhan only when enabled.
+- Schedule silence and vibration independently.
+- Provide a reminder 30 minutes before prayer.
+- Prevent duplicate alarms.
+- Recalculate after prayer-time changes.
+- Reschedule after reboot.
+- Handle time-zone changes.
+- Handle date changes.
+- Handle location changes.
+- Respect Android battery and background restrictions.
 
-Use an organized, verified collection of verses.
+Use AlarmManager and appropriate PendingIntent flags.
 
-Do not invent Quranic quotations or references.
+Use exact alarms only when the required access is available.
 
-14. ADHKAR SECTION
+Provide a fallback when exact alarm access is unavailable.
 
-Implement a complete, organized Adhkar section.
+Do not guarantee exact-second execution on all Android devices.
+
+---
+
+14. DAILY QURAN VERSE
+
+Create a daily Quran verse section.
+
+Requirements:
+
+- Authentic Quranic text.
+- Surah name.
+- Verse number.
+- Verified source.
+- Copy button.
+- Local offline content.
+- Same verse throughout the day.
+- New verse on the next day.
+- No random changes every time the application opens.
+
+Never invent Quranic quotations or references.
+
+---
+
+15. ADHKAR
 
 Include:
 
@@ -554,24 +612,22 @@ Include:
 
 Requirements:
 
-- Authentic Arabic text.
-- Accurate repetition counts.
+- Authentic Arabic texts.
+- Correct repetition counts.
 - Reliable references.
-- Clear and readable typography.
+- Readable typography.
 - Individual counters.
-- Persistent counter state where appropriate.
-- A reset function.
-- Clear visual distinction between completed and incomplete repetitions.
+- Persistent state where appropriate.
+- Reset function.
+- Clear completed and incomplete states.
 
 Do not invent religious texts or references.
 
-Use a verified collection of Adhkar.
+---
 
-15. TASBIH COUNTER
+16. TASBIH COUNTER
 
-Create a functional digital Tasbih counter.
-
-Include commonly used phrases, such as:
+Include:
 
 - سبحان الله.
 - الحمد لله.
@@ -581,82 +637,87 @@ Include commonly used phrases, such as:
 
 Requirements:
 
-- Large, clear counter.
+- Large counter.
 - Easy touch interaction.
-- Vibration option.
+- Optional vibration.
 - Reset button.
-- Persistent local storage.
-- Ability to select the Dhikr.
-- Correct handling of counter limits.
+- Local persistence.
+- Selectable Dhikr.
+- Correct counter behavior.
 
-The counter must work without internet access.
+Must work offline.
 
-16. QIBLA DIRECTION
+---
 
-Implement a real Qibla compass.
+17. QIBLA COMPASS
+
+Implement a genuine Qibla compass.
 
 Requirements:
 
-- Use the actual user coordinates.
-- Calculate the direction to the Kaaba using geographic coordinates.
-- Use available device sensors.
-- Apply sensor calibration and accuracy checks.
-- Explain how to calibrate the compass.
-- Display an error state when sensor data is unavailable or unreliable.
-- Never show a fabricated compass direction.
+- Actual user coordinates.
+- Geographic calculation toward the Kaaba.
+- Device sensor integration.
+- Sensor accuracy checks.
+- Compass calibration instructions.
+- Error state if sensors are unavailable or unreliable.
 
-The Qibla direction must be calculated from the actual location, not from a hardcoded city.
+Never display a fabricated direction.
 
-17. WELCOME MESSAGE
+---
 
-Display a welcome dialog only on the first launch.
+18. WELCOME MESSAGE
 
-Use exactly this Arabic text:
+Display a welcome dialog only once.
+
+Use exactly:
 
 "وقار المسلم رفيقك في المحافظة على حرمة الصلاة وطمأنينة المسجد. يساعدك على معرفة مواقيت الصلاة حسب موقعك، والاستعداد لها، وتشغيل الأذان في وقته، وضبط تنبيهات الصمت أو الهزاز وفق الصلاحيات التي يسمح بها هاتفك. صُمم ليجنبك حرج رنين الهاتف أثناء الصلاة، ويحفظ للمسجد سكينته، وللمصلين خشوعهم. فاحترام بيوت الله يبدأ من احترام لحظات العبادة."
 
-Display the same text in the نبذة عن التطبيق section.
+Display the same text in:
 
-The welcome message must not appear repeatedly after the first successful display.
+نبذة عن التطبيق
 
-18. PHONE SETTINGS SHORTCUT
+Do not display the welcome message repeatedly after the first successful display.
 
-Provide a clear button:
+---
+
+19. PHONE SETTINGS
+
+Provide a button:
 
 إعدادات الهاتف
 
-It must open the appropriate Android system settings screen.
+Open the actual Android system settings when required.
 
-Provide access to the relevant settings when needed:
+Provide appropriate shortcuts for:
 
-- Location services.
+- Location.
 - Application permissions.
-- Notification permissions.
-- Do Not Disturb policy access.
+- Notifications.
+- Do Not Disturb access.
 - Exact alarm access.
-- Battery optimization settings.
+- Battery optimization.
 
-Open the specific settings screen whenever possible.
+Do not create fake settings screens.
 
-Do not display fake settings screens inside the application.
-
-Do not include unnecessary dashboard buttons for the following removed controls:
+Do not display these removed dashboard controls:
 
 - إعدادات عدم الإزعاج.
 - إعدادات المنبهات الدقيقة.
 - إعادة مزامنة المنبهات.
 
-Their required permission flows must still be implemented when needed.
+Their necessary permission flows must still work.
 
-19. LOCAL DATA AND PERSISTENCE
+---
 
-Save user settings locally.
+20. LOCAL STORAGE
 
 Persist:
 
-- Prayer calculation method.
+- Calculation method.
 - Asr method.
-- Prayer-time adjustments.
+- Prayer adjustments.
 - Individual prayer settings.
 - Silence settings.
 - Vibration settings.
@@ -665,156 +726,255 @@ Persist:
 - Last valid prayer times.
 - Daily verse selection.
 - Tasbih counter.
-- Relevant user preferences.
+- User preferences.
 
-Use SharedPreferences or DataStore as appropriate.
+Use SharedPreferences, Room, or other appropriate Android storage.
 
-The application must retain its settings after:
+Settings must remain available after closing the application and restarting the device.
 
-- Closing the application.
-- Reopening the application.
-- Restarting the phone.
-- Temporary loss of internet connectivity.
+Do not store unnecessary sensitive data.
 
-Do not store sensitive data unnecessarily.
+---
 
-20. ANDROID MANIFEST AND PERMISSIONS
+21. ANDROID MANIFEST AND PERMISSIONS
 
-Review the manifest carefully.
+Review and configure AndroidManifest.xml correctly.
 
-Add only the permissions required by implemented functionality.
+Use only required permissions, which may include:
 
-Potential permissions include:
-
-- "INTERNET" only if a real network feature requires it.
+- "INTERNET" when required.
 - "ACCESS_FINE_LOCATION".
 - "ACCESS_COARSE_LOCATION".
-- "POST_NOTIFICATIONS" where applicable.
+- "POST_NOTIFICATIONS".
 - "RECEIVE_BOOT_COMPLETED".
 - "VIBRATE".
 - "FOREGROUND_SERVICE".
-- The appropriate foreground service permission for media playback, where required.
-- "SCHEDULE_EXACT_ALARM" or the appropriate alternative when necessary.
+- Appropriate foreground-service permissions.
+- "SCHEDULE_EXACT_ALARM" when justified.
 
-Use correct exported settings for activities, receivers, and services.
+Configure:
 
-Use the appropriate Android 12+ PendingIntent mutability flags.
+- Activity exported states.
+- Service declarations.
+- Receiver declarations.
+- Notification permissions.
+- Correct Android 12+ PendingIntent flags.
+- Foreground service types.
 
-Follow current Android background execution restrictions.
+Do not request unnecessary background location access.
 
-Do not request background location unless there is a clearly justified and implemented need.
+---
 
-21. GITHUB ACTIONS — REAL APK BUILD
+22. COMPLETE ANDROID STUDIO PROJECT
 
-Create a complete GitHub Actions workflow.
+The project root must be:
+
+"android_build/"
+
+Required structure:
+
+android_build/
+├── settings.gradle
+├── build.gradle
+├── gradle.properties
+├── gradlew
+├── gradlew.bat
+├── gradle/
+│   └── wrapper/
+│       ├── gradle-wrapper.jar
+│       └── gradle-wrapper.properties
+├── app/
+│   ├── build.gradle
+│   └── src/
+│       ├── main/
+│       │   ├── AndroidManifest.xml
+│       │   ├── java/
+│       │   │   └── com/waqar/almuslim/
+│       │   └── res/
+│       └── test/
+└── README.md
+
+Include all additional required resources and tests.
+
+The project must open in Android Studio and compile independently of the generator script.
+
+---
+
+23. GITHUB ACTIONS WORKFLOW
+
+Create or repair:
+
+".github/workflows/android.yml"
 
 The workflow must:
 
 - Run on "workflow_dispatch".
 - Run on pushes to "main".
-- Check out the real repository.
-- Install the required JDK 17.
-- Install the required Android SDK components.
+- Check out the repository.
+- Install JDK 17.
+- Install required Android SDK components.
+- Validate the generator script.
+- Generate the project if required.
+- Verify the expected project directory.
 - Verify the Gradle Wrapper.
-- Validate project files.
 - Resolve dependencies.
-- Compile the actual Java source code.
-- Run available unit tests.
-- Run lint checks.
-- Build the Debug APK.
-- Verify the APK exists.
-- Verify that the APK is not empty.
-- Upload the APK as a downloadable artifact.
-- Upload relevant build reports.
+- Compile Java code.
+- Run unit tests.
+- Run lint.
+- Assemble Debug APK.
+- Verify the APK exists and is non-empty.
+- Upload the APK.
+- Upload relevant reports.
 
-Use a maintained version of the official upload artifact action, such as "actions/upload-artifact@v4".
+Required script validation step
 
-Expected APK location:
+Before running the generator, use:
 
-"app/build/outputs/apk/debug/app-debug.apk"
+set -euo pipefail
 
-Use a clear artifact name, such as:
+test -f scripts/generate_android_project.sh
+
+bash -n scripts/generate_android_project.sh
+
+chmod +x scripts/generate_android_project.sh
+
+./scripts/generate_android_project.sh
+
+test -f android_build/settings.gradle
+test -f android_build/app/build.gradle
+test -f android_build/app/src/main/AndroidManifest.xml
+
+If any command fails, stop the workflow.
+
+Do not continue with an incomplete project.
+
+Required Gradle build
+
+Use the correct project directory:
+
+cd android_build
+
+test -f gradlew
+test -f gradle/wrapper/gradle-wrapper.properties
+test -f gradle/wrapper/gradle-wrapper.jar
+
+chmod +x gradlew
+
+./gradlew --version
+./gradlew clean
+./gradlew testDebugUnitTest
+./gradlew lintDebug
+./gradlew assembleDebug
+
+If a test or lint task is unavailable because the project is configured differently, correct the configuration or use the appropriate actual task. Do not hide the error.
+
+APK verification
+
+Verify:
+
+test -s app/build/outputs/apk/debug/app-debug.apk
+
+The expected APK is:
+
+"android_build/app/build/outputs/apk/debug/app-debug.apk"
+
+Upload it using a maintained official artifact action, such as:
+
+"actions/upload-artifact@v4"
+
+Use the artifact name:
 
 "Waqar-Al-Muslim-Debug-APK"
 
-22. GRADLE WRAPPER REQUIREMENTS
+The artifact must contain the real APK, not a renamed HTML file or an empty placeholder.
 
-Do not confuse successful wrapper generation with successful APK generation.
+---
 
-The build must verify:
+24. GRADLE WRAPPER
 
-- "gradlew" exists.
-- "gradle-wrapper.properties" exists.
-- "gradle-wrapper.jar" exists.
-- The wrapper version is correct.
-- The wrapper can execute successfully.
+Verify that all wrapper files exist:
 
-If wrapper generation is required because a file is missing:
+- "gradlew"
+- "gradlew.bat"
+- "gradle-wrapper.jar"
+- "gradle-wrapper.properties"
+
+If any file is missing:
 
 1. Log the missing file.
 2. Generate the wrapper explicitly.
-3. Check the generation command's exit status.
-4. Verify the generated files.
-5. Fail the workflow if generation fails.
+3. Verify the generation command succeeds.
+4. Verify the generated files exist.
+5. Fail if generation is unsuccessful.
 
-Never silently bypass missing wrapper files.
+Prefer committing the complete wrapper into the repository.
 
-Prefer committing the complete wrapper to the repository.
+Do not confuse wrapper generation success with application build success.
 
-23. BUILD FAILURE DIAGNOSIS
+---
 
-If any build step fails:
+25. FAILURE DIAGNOSIS
+
+If the build fails:
 
 1. Identify the first actual failure.
 2. Read the complete relevant error output.
-3. Identify the exact source of the problem.
-4. Correct the source code or configuration.
-5. Run the build again.
-6. Verify the final APK.
+3. Identify the failing file and line.
+4. Determine the real cause.
+5. Fix the source.
+6. Run script validation again.
+7. Run Gradle again.
+8. Verify the final APK.
 
-Do not report a successful build merely because one earlier step succeeded.
+Never:
 
-Do not hide errors behind conditional commands.
+- Hide errors.
+- Use "|| true".
+- Claim success because a previous step succeeded.
+- Skip compilation.
+- Upload an empty APK.
+- Replace a real application with a placeholder.
 
-Do not repeatedly change dependency versions without identifying the actual compatibility issue.
+The workflow must fail when the real application cannot be built.
 
-The workflow must fail when the APK cannot be produced.
+---
 
-24. TESTING AND QUALITY ASSURANCE
-
-Perform the following tests where the available environment permits:
+26. QUALITY ASSURANCE
 
 Build tests
 
+- Bash syntax.
+- Project generation.
 - Gradle configuration.
 - Dependency resolution.
 - Java compilation.
 - Resource compilation.
 - Manifest validation.
 - APK generation.
-- APK file verification.
+- APK verification.
 
 Functional tests
 
 - Mandatory GPS gate.
 - Location permission flow.
 - Prayer calculations.
-- Prayer-specific settings.
-- Independent silence and vibration controls.
-- Adhan service.
+- Individual prayer settings.
+- Silence behavior.
+- Vibration behavior.
+- Adhan playback.
 - Notifications.
 - Alarm scheduling.
 - Daily verse persistence.
-- Adhkar content and counters.
-- Tasbih counter.
+- Adhkar.
+- Tasbih.
 - Qibla calculation.
-- Local settings persistence.
+- Local storage.
 
-Android runtime tests
+Runtime tests
 
-Use an emulator when available.
+Use an Android emulator where available.
 
-Test on a physical Android device when possible.
+Use a physical Android device when possible.
 
 Clearly distinguish:
 
@@ -824,110 +984,144 @@ Clearly distinguish:
 - Emulator tests.
 - Physical-device tests.
 
-Do not claim that GitHub Actions alone proves that GPS, silence mode, vibration, Adhan playback, or Qibla work correctly on a real phone.
+GitHub Actions cannot independently prove that GPS, vibration, silence, Adhan playback, or compass sensors work correctly on a real phone.
 
-25. SECURITY AND PRIVACY
+---
+
+27. SECURITY AND PRIVACY
 
 - Do not expose API keys.
 - Do not hardcode private credentials.
-- Do not upload location data without explicit user consent.
+- Do not upload location without explicit consent.
 - Do not collect unnecessary personal information.
 - Do not request unnecessary permissions.
 - Do not use hidden background tracking.
-- Do not use misleading permission explanations.
-- Keep local data protected as appropriate.
+- Keep local data protected.
+- Explain permission requirements clearly.
 
-26. README AND DOCUMENTATION
+---
 
-Create an Arabic README explaining:
+28. ARABIC README
 
-1. What the application does.
-2. How to open the project in Android Studio.
-3. How to build the APK locally.
-4. How to download the APK from GitHub Actions.
-5. How to install it on Android.
-6. How to enable location.
-7. How to grant application permissions.
-8. How to configure prayer times.
-9. How to configure Adhan, silence, and vibration.
-10. Known Android restrictions and device-specific limitations.
+Create a complete Arabic README explaining:
 
-Include the exact APK artifact name and build output location.
+1. Application purpose.
+2. Project structure.
+3. Opening in Android Studio.
+4. Building the APK locally.
+5. Downloading the APK from GitHub Actions.
+6. Installing the APK on Android.
+7. Enabling GPS.
+8. Granting precise location.
+9. Configuring prayer calculations.
+10. Configuring Adhan.
+11. Configuring silence and vibration.
+12. Known Android restrictions.
 
-27. FINAL DELIVERY REQUIREMENTS
+---
 
-The final result must contain:
+29. FINAL DELIVERY
 
-A. Complete source project
+Deliver all of the following:
 
-A real, compilable Android Studio project committed to the repository.
+A. Complete Android source
+
+A real Android Studio project under "android_build/".
 
 B. Installable APK
 
-A genuine Debug APK produced by a successful build.
+A genuine Debug APK from a successful build.
 
 C. Source ZIP
 
-A ZIP archive containing the complete project source, excluding unnecessary temporary build files.
+A ZIP archive containing the complete source project, excluding unnecessary temporary build files.
 
 D. GitHub Actions
 
-A working workflow that builds the actual committed project and uploads the APK.
+A working workflow that builds the actual project.
 
-E. Arabic instructions
+E. Documentation
 
-Simple installation and usage instructions.
+Arabic installation and usage instructions.
 
-Do not provide invented download links.
+Do not invent file links or claim that files exist when they have not been generated.
 
-Do not claim that files are available unless they have actually been generated and verified.
+---
 
-28. REQUIRED FINAL REPORT
+30. FINAL REPORT
 
-At the end, provide a factual report containing:
+At completion, report the actual status of:
 
-- Project implementation status.
-- Native Android architecture confirmation.
-- Mandatory GPS gate implementation status.
-- Prayer calculation implementation status.
-- Alarm and notification implementation status.
-- Adhan implementation status.
-- Silence and vibration implementation status.
-- Quran and Adhkar implementation status.
-- Qibla implementation status.
-- Build status.
-- Test status.
-- APK file location.
-- Source ZIP location.
-- GitHub Actions run result.
+- Shell script syntax validation.
+- Project generation.
+- Native Android architecture.
+- GPS mandatory gate.
+- Location permission handling.
+- Prayer calculations.
+- Notifications and alarms.
+- Adhan.
+- Silence.
+- Vibration.
+- Quran.
+- Adhkar.
+- Tasbih.
+- Qibla.
+- Unit tests.
+- Lint.
+- APK generation.
+- Source ZIP generation.
+- GitHub Actions result.
+- Physical-device testing.
 
-For every feature, identify whether it is:
+For each feature, distinguish:
 
 - Implemented.
-- Built and compiled.
+- Compiled.
 - Unit tested.
 - Emulator tested.
 - Physical-device tested.
 - Not yet verified.
 
-Never mark an untested feature as fully verified.
+Never mark an untested feature as verified.
 
 ---
 
-FINAL EXECUTION ORDER
+FINAL EXECUTION INSTRUCTIONS
 
-Start by inspecting the existing repository and all current files.
+Start by inspecting the current repository.
 
-Pay special attention to the existing "scripts/generate_android_project.sh" file and its generated Android code.
+First repair the syntax error in:
 
-The screenshots show that the current implementation uses a WebView and an HTML interface. Do not treat that implementation as proof that the required native Android features are complete.
+"scripts/generate_android_project.sh"
 
-Migrate or replace the architecture where necessary while preserving useful functionality and assets.
+Its first line MUST be:
 
-Implement the mandatory GPS gate exactly as specified in Section 4.
+"#!/usr/bin/env bash"
 
-Do not stop after displaying the location dialog. Complete the actual permission flow, settings navigation, location acquisition, location rechecking, and failure handling.
+The project title must be a comment, never plain text.
 
-Then complete the remaining application features, build the real APK, run the available tests, and deliver the verified files.
+Validate it using:
 
-The priority is a genuinely functional Android application, not merely a successful-looking repository, script, interface, or GitHub Actions log.
+"bash -n scripts/generate_android_project.sh"
+
+Then inspect and repair the generator, ensuring that it creates the complete project under:
+
+"android_build/"
+
+Make sure the GitHub Actions workflow uses the same directory.
+
+Then implement the complete native Android application.
+
+The mandatory GPS gate in Section 5 must be fully implemented, including permissions, system settings navigation, location acquisition, continuous checking, and error handling.
+
+Do not stop after repairing the script.
+
+Do not stop after generating Gradle files.
+
+Do not stop after generating a WebView or HTML page.
+
+Do not stop after a successful wrapper command.
+
+Continue until the actual Android application compiles and the Debug APK has been generated and verified.
+
+FINAL PRIORITY: Deliver a genuine, functional, native Android application with a verified APK and complete source code. Never substitute a successful-looking script or workflow for the actual application.
