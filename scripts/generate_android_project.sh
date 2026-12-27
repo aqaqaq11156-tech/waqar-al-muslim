@@ -1936,4 +1936,4 @@ setInterval(renderPrayers,1000);
 </html>
 EOF
 
-echo "Generated $ROOT_DIR successfully."
+echo "Generated $ROOT_DIR successfully.".
