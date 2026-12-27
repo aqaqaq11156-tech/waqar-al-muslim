@@ -256,7 +256,7 @@ public class MainActivity extends AppCompatActivity {
         handleFirstLaunchGpsGate();
     }
 
-    @Override
+        @Override
     protected void onResume() {
         super.onResume();
         if (hasLocationPerm() && isGpsEnabled()) {
@@ -271,14 +271,17 @@ public class MainActivity extends AppCompatActivity {
         LocationManager lm = (LocationManager) getSystemService(Context.LOCATION_SERVICE);
         if (lm == null) return false;
         try {
-            return lm.isProviderEnabled(LocationManager.GPS_PROVIDER);
+            if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.P) {
+                return lm.isLocationEnabled();
+            }
+            return lm.isProviderEnabled(LocationManager.GPS_PROVIDER)
+                    || lm.isProviderEnabled(LocationManager.NETWORK_PROVIDER);
         } catch (Exception ignored) {
             return false;
         }
     }
 
     private void handleFirstLaunchGpsGate() {
-        requestNeededPermissions();
         if (!hasLocationPerm() || !isGpsEnabled()) {
             showMandatoryGpsDialog();
         }
@@ -294,17 +297,25 @@ public class MainActivity extends AppCompatActivity {
         builder.setCancelable(false);
 
         builder.setPositiveButton("فتح الإعدادات الآن", (dialog, which) -> {
+            gpsPromptDialog = null;
             if (!hasLocationPerm()) {
                 requestNeededPermissions();
             }
             try {
-                startActivity(new Intent(Settings.ACTION_LOCATION_SOURCE_SETTINGS));
+                Intent intent = new Intent(Settings.ACTION_LOCATION_SOURCE_SETTINGS);
+                intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+                startActivity(intent);
             } catch (Exception e) {
-                startActivity(new Intent(Settings.ACTION_SETTINGS));
+                Intent fallback = new Intent(Settings.ACTION_SETTINGS);
+                fallback.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+                startActivity(fallback);
             }
         });
 
-        builder.setNegativeButton("خروج", (dialog, which) -> finishAffinity());
+        builder.setNegativeButton("خروج", (dialog, which) -> {
+            gpsPromptDialog = null;
+            finishAffinity();
+        });
 
         gpsPromptDialog = builder.create();
         gpsPromptDialog.setCanceledOnTouchOutside(false);
@@ -312,11 +323,16 @@ public class MainActivity extends AppCompatActivity {
     }
 
     private void dismissGpsDialog() {
-        if (gpsPromptDialog != null && gpsPromptDialog.isShowing()) {
-            gpsPromptDialog.dismiss();
+        if (gpsPromptDialog != null) {
+            try {
+                if (gpsPromptDialog.isShowing()) {
+                    gpsPromptDialog.dismiss();
+                }
+            } catch (Exception ignored) {}
             gpsPromptDialog = null;
         }
     }
+
     
     private void requestNeededPermissions() {
         List<String> perms = new ArrayList<>();
