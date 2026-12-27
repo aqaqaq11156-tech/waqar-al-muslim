@@ -270,23 +270,16 @@ public class MainActivity extends AppCompatActivity {
     private boolean isGpsEnabled() {
         LocationManager lm = (LocationManager) getSystemService(Context.LOCATION_SERVICE);
         if (lm == null) return false;
-        boolean gpsOn = false;
-        boolean netOn = false;
-        try { gpsOn = lm.isProviderEnabled(LocationManager.GPS_PROVIDER); } catch (Exception ignored) { }
-        try { netOn = lm.isProviderEnabled(LocationManager.NETWORK_PROVIDER); } catch (Exception ignored) { }
-        return gpsOn || netOn;
+        try {
+            return lm.isProviderEnabled(LocationManager.GPS_PROVIDER);
+        } catch (Exception ignored) {
+            return false;
+        }
     }
 
     private void handleFirstLaunchGpsGate() {
-        SharedPreferences prefs = getSharedPreferences(PREFS_NAME, MODE_PRIVATE);
-        boolean isFirstLaunch = !prefs.getBoolean(KEY_FIRST_LAUNCH, false);
-        if (isFirstLaunch) {
-            prefs.edit().putBoolean(KEY_FIRST_LAUNCH, true).apply();
-        }
-
         requestNeededPermissions();
-
-        if (isFirstLaunch || !hasLocationPerm() || !isGpsEnabled()) {
+        if (!hasLocationPerm() || !isGpsEnabled()) {
             showMandatoryGpsDialog();
         }
     }
@@ -295,31 +288,36 @@ public class MainActivity extends AppCompatActivity {
         if (isFinishing() || isDestroyed()) return;
         if (gpsPromptDialog != null && gpsPromptDialog.isShowing()) return;
 
-        String message = "بدون تفعيل GPS ومنح صلاحية الموقع لن يعمل التطبيق بشكل جيد لعدم معرفة المدينة وحساب مواقيت الصلاة بدقة.\n\nيرجى الضغط على «فتح GPS» لتشغيل خدمة الموقع الآن.";
+        AlertDialog.Builder builder = new AlertDialog.Builder(this);
+        builder.setTitle("⚠️ تفعيل الموقع (GPS) إجباري");
+        builder.setMessage("يجب تفعيل خدمة الموقع (GPS) من إعدادات الهاتف ليتمكن التطبيق من العمل وحساب مواقيت الصلاة.");
+        builder.setCancelable(false);
 
-        gpsPromptDialog = new AlertDialog.Builder(this)
-                .setTitle("تفعيل GPS مطلوب")
-                .setMessage(message)
-                .setCancelable(false)
-                .setPositiveButton("فتح GPS", (dialog, which) -> {
-                    requestNeededPermissions();
-                    try {
-                        startActivity(new Intent(Settings.ACTION_LOCATION_SOURCE_SETTINGS));
-                    } catch (Exception e) {
-                        sendError("تعذر فتح إعدادات GPS، يرجى تفعيلها يدويًا.");
-                    }
-                })
-                .setNegativeButton("خروج", (dialog, which) -> finishAffinity())
-                .create();
+        builder.setPositiveButton("فتح الإعدادات الآن", (dialog, which) -> {
+            if (!hasLocationPerm()) {
+                requestNeededPermissions();
+            }
+            try {
+                startActivity(new Intent(Settings.ACTION_LOCATION_SOURCE_SETTINGS));
+            } catch (Exception e) {
+                startActivity(new Intent(Settings.ACTION_SETTINGS));
+            }
+        });
+
+        builder.setNegativeButton("خروج", (dialog, which) -> finishAffinity());
+
+        gpsPromptDialog = builder.create();
+        gpsPromptDialog.setCanceledOnTouchOutside(false);
         gpsPromptDialog.show();
     }
 
     private void dismissGpsDialog() {
         if (gpsPromptDialog != null && gpsPromptDialog.isShowing()) {
             gpsPromptDialog.dismiss();
+            gpsPromptDialog = null;
         }
     }
-
+    
     private void requestNeededPermissions() {
         List<String> perms = new ArrayList<>();
         if (!hasLocationPerm()) {
@@ -446,16 +444,23 @@ public class MainActivity extends AppCompatActivity {
     }
 
     public class AndroidBridge {
-        @JavascriptInterface
+                @JavascriptInterface
         public void requestLocation() {
             runOnUiThread(() -> {
-                if (!isGpsEnabled() || !hasLocationPerm()) {
+                if (!hasLocationPerm()) {
+                    requestNeededPermissions();
                     showMandatoryGpsDialog();
+                } else if (!isGpsEnabled()) {
+                    showMandatoryGpsDialog();
+                    try {
+                        startActivity(new Intent(Settings.ACTION_LOCATION_SOURCE_SETTINGS));
+                    } catch (Exception ignored) { }
                 } else {
                     fetchLocation();
                 }
             });
         }
+
 
         @JavascriptInterface
         public void triggerAdhan(String prayerName) {
@@ -691,19 +696,19 @@ cat <<'EOF' > "$ROOT_DIR/app/src/main/assets/index.html"
   </div>
 
   <div id="tab-prayers" class="tab active">
-    <div class="loc-box">
+        <div class="loc-box">
       <div class="loc-top">
-        <div class="loc-status" id="locStatus">اضغط GPS لتحديد موقعك</div>
-        <button class="gps-btn" type="button" onclick="detectLocation()">فتح GPS</button>
+        <div class="loc-status" id="locStatus">جاري التحقق من تفعيل GPS...</div>
+        <button class="gps-btn" type="button" onclick="detectLocation()" style="padding:10px 14px;border-radius:10px;font-weight:800;cursor:pointer;">📍 تفعيل / تحديث الموقع</button>
       </div>
-      <div class="loc-note">مهم: بدون تفعيل GPS ومنح صلاحية الموقع لن يعمل التطبيق بشكل جيد لعدم معرفة المدينة.</div>
-      <select id="methodSelect" onchange="saveMethod()">
+      <select id="methodSelect" onchange="saveMethod()" style="margin-top:8px;">
         <option value="mwl">طريقة الحساب: رابطة العالم الإسلامي (عالمي)</option>
         <option value="egypt">الهيئة المصرية العامة للمساحة</option>
         <option value="makkah">أم القرى (مكة المكرمة)</option>
         <option value="isna">ISNA (أمريكا الشمالية)</option>
       </select>
     </div>
+
     <div class="hero">
       <div class="next-label">الصلاة القادمة</div>
       <div class="next-name" id="nextName">—</div>
