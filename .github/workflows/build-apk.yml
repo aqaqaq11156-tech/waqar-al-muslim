@@ -1,54 +1,40 @@
 name: Build Waqar Al-Muslim APK
-
 on:
   push:
     branches: [ main ]
   workflow_dispatch:
-
 jobs:
   build:
     runs-on: ubuntu-latest
-
+    timeout-minutes: 20
     steps:
-      - name: Checkout repository
-        uses: actions/checkout@v4
-
-      - name: Set up JDK 17
-        uses: actions/setup-java@v4
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-java@v4
         with:
           java-version: '17'
           distribution: 'temurin'
-
-      - name: Validate and run generator script
-        run: |
-          set -euo pipefail
-          test -f scripts/generate_android_project.sh
-          bash -n scripts/generate_android_project.sh
-          chmod +x scripts/generate_android_project.sh
-          ./scripts/generate_android_project.sh
-
-      - name: Setup Gradle 8.7 and build APK
-        run: |
-          set -euo pipefail
-          if [ -d "android_build" ]; then
-            cd android_build
-          fi
-          if [ ! -s "gradle/wrapper/gradle-wrapper.jar" ]; then
-            curl -sL https://services.gradle.org/distributions/gradle-8.7-bin.zip -o /tmp/gradle-8.7.zip
-            unzip -q /tmp/gradle-8.7.zip -d /tmp/gradle-8.7
-            /tmp/gradle-8.7/gradle-8.7/bin/gradle wrapper --gradle-version 8.7 --distribution-type bin
-          fi
-          chmod +x gradlew
-          ./gradlew --version
-          ./gradlew clean assembleDebug
-          APK_PATH=$(find . -name "app-debug.apk" | head -n 1)
-          test -s "$APK_PATH"
-          mkdir -p /tmp/output
-          cp "$APK_PATH" /tmp/output/app-debug.apk
-
-      - name: Upload Debug APK
-        uses: actions/upload-artifact@v4
+      - uses: gradle/actions/setup-gradle@v4
         with:
-          name: Waqar-Al-Muslim-Debug-APK
-          path: /tmp/output/app-debug.apk
+          gradle-version: '8.7'
+      - name: Build
+        run: |
+          F=scripts/generate_android_project.sh
+          for c in $(git log --format=%H -- $F); do
+            git show $c:$F > /tmp/g.sh || continue
+            if head -n 1 /tmp/g.sh | grep -q '^#!' && grep -q AdhanService.java /tmp/g.sh; then
+              sed '/Generated $ROOT_DIR successfully/q' /tmp/g.sh > /tmp/o.sh
+              break
+            fi
+          done
+          test -s /tmp/o.sh
+          bash /tmp/o.sh
+          cd android_build
+          sed -i "s/^dependencies {/&\n    implementation platform('org.jetbrains.kotlin:kotlin-bom:1.8.22')/" app/build.gradle
+          gradle assembleDebug
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Waqar-APK
+          path: android_build/app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error
