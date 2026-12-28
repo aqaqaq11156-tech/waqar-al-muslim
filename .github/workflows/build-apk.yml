@@ -9,36 +9,17 @@ jobs:
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
-        with:
-          fetch-depth: 0
       - uses: actions/setup-java@v4
         with:
           java-version: '17'
           distribution: 'temurin'
       - uses: gradle/actions/setup-gradle@v4
         with:
-          gradle-version: '8.7'
+          gradle-version: '8.2'
+      - name: Generate
+        run: bash scripts/generate_android_project.sh
       - name: Build
-        run: |
-          F=scripts/generate_android_project.sh
-          for c in $(git log --format=%H -- $F); do
-            git show $c:$F > /tmp/g.sh || continue
-            if head -n 1 /tmp/g.sh | grep -q '^#!' \
-              && grep -q 'android_asset/index.html' /tmp/g.sh \
-              && grep -q '^</html>' /tmp/g.sh \
-              && grep -q 'Generated $ROOT_DIR successfully' /tmp/g.sh; then
-              sed '/Generated $ROOT_DIR successfully/q' /tmp/g.sh > /tmp/o.sh
-              break
-            fi
-          done
-          if [ ! -s /tmp/o.sh ]; then
-            echo "::error::السكربت الأصلي غير موجود في History"
-            exit 1
-          fi
-          bash /tmp/o.sh
-          cd android_build
-          sed -i "s/^dependencies {/&\n    implementation platform('org.jetbrains.kotlin:kotlin-bom:1.8.22')/" app/build.gradle
-          gradle assembleDebug
+        run: gradle -p android_build assembleDebug
       - uses: actions/upload-artifact@v4
         with:
           name: Waqar-APK
