@@ -18,11 +18,18 @@ plugins { id 'com.android.application' }
 android {
   namespace 'com.waqar.almuslim'
   compileSdk 34
-  defaultConfig { applicationId 'com.waqar.almuslim'; minSdk 27; targetSdk 34; versionCode 22; versionName '3.0' }
+  defaultConfig { applicationId 'com.waqar.almuslim'; minSdk 27; targetSdk 34; versionCode 27; versionName '3.0' }
   compileOptions { sourceCompatibility JavaVersion.VERSION_17; targetCompatibility JavaVersion.VERSION_17 }
 }
 EOF
-if [ -s assets/audio/adhan.mp3 ]; then cp assets/audio/adhan.mp3 $M/res/raw/adhan.mp3; fi
+if [ -s assets/audio/adhan.mp3 ]; then
+  cp assets/audio/adhan.mp3 $M/res/raw/adhan.mp3
+else
+  # Beautiful adhan.ogg - Adam-synagda - CC0 (Wikimedia Commons)
+  curl -fL --retry 5 --retry-delay 10 -A "WaqarAlMuslim/3.0 (GitHub Actions build)" \
+    "https://commons.wikimedia.org/wiki/Special:FilePath/Beautiful_adhan.ogg" -o $M/res/raw/adhan.ogg
+  [ "$(head -c 4 $M/res/raw/adhan.ogg)" = "OggS" ] || { echo "::error::فشل تحميل ملف الأذان"; exit 1; }
+fi
 base64 -d > $M/res/mipmap-xxxhdpi/ic_launcher.png <<'ICON'
 iVBORw0KGgoAAAANSUhEUgAAAJAAAACQCAMAAADQmBKKAAABgFBMVEWzn2rj0aKkjWuhmmOrj2Nk
 cVefZF3Hsow5cF5dWDRza3AjKh9onYudnKJ7exNZknw+gXKGUTGXelSqgT75+f/9/erHtIn//wCU
@@ -263,6 +270,7 @@ cat > $M/AndroidManifest.xml <<'EOF'
 <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED"/>
 <uses-permission android:name="android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS"/>
 <uses-permission android:name="android.permission.WAKE_LOCK"/>
+<uses-permission android:name="android.permission.VIBRATE"/>
 <application android:label="وقار المسلم" android:icon="@mipmap/ic_launcher" android:supportsRtl="true"
   android:theme="@android:style/Theme.Material.NoActionBar">
   <activity android:name=".MainActivity" android:exported="true">
@@ -294,14 +302,14 @@ public class Alarms extends BroadcastReceiver {
   static void schedule(Context c, String json) {
     c.getSharedPreferences("w", 0).edit().putString("events", json).apply();
     AlarmManager a = c.getSystemService(AlarmManager.class);
-    for (int n = 0; n < 40; n++) {
+    for (int n = 0; n < 80; n++) {
       PendingIntent old = PendingIntent.getBroadcast(c, n, new Intent(c, Alarms.class).setAction("adhan"),
           PendingIntent.FLAG_NO_CREATE | PendingIntent.FLAG_IMMUTABLE);
       if (old != null) a.cancel(old);
     }
     try {
       JSONArray list = new JSONArray(json);
-      for (int n = 0; n < list.length() && n < 40; n++) {
+      for (int n = 0; n < list.length() && n < 80; n++) {
         JSONObject o = list.getJSONObject(n);
         if (o.getLong("t") <= System.currentTimeMillis()) continue;
         set(c, n, o.getLong("t"), new Intent(c, Alarms.class).setAction("adhan")
@@ -319,6 +327,13 @@ public class Alarms extends BroadcastReceiver {
       if (dnd && s.contains("ringer")) audio.setRingerMode(s.getInt("ringer", AudioManager.RINGER_MODE_NORMAL));
       s.edit().remove("ringer").apply();
     } else if ("adhan".equals(i.getAction())) {
+      if ("remind".equals(i.getStringExtra("sound"))) {
+        NotificationManager nm = c.getSystemService(NotificationManager.class);
+        nm.createNotificationChannel(new NotificationChannel("remind", "تذكير قبل الصلاة", NotificationManager.IMPORTANCE_DEFAULT));
+        nm.notify(2, new Notification.Builder(c, "remind").setSmallIcon(android.R.drawable.ic_lock_idle_alarm)
+            .setContentTitle("بقي 30 دقيقة على صلاة " + i.getStringExtra("name")).setAutoCancel(true).build());
+        return;
+      }
       if (!"off".equals(i.getStringExtra("sound"))) {
         c.startForegroundService(new Intent(c, AdhanService.class).putExtras(i));
       }
@@ -459,6 +474,11 @@ public class MainActivity extends Activity implements LocationListener {
         Manifest.permission.ACCESS_COARSE_LOCATION, "android.permission.POST_NOTIFICATIONS"}, 1);
   }
 
+  @Override public void onBackPressed() {
+    web.evaluateJavascript("(function(){var m=document.getElementById('modal');if(m.style.display=='flex'){hide();return true}return false})()",
+        closed -> { if (!"true".equals(closed)) finish(); });
+  }
+
   @Override protected void onResume() { super.onResume(); locate(); }
   @Override protected void onPause() {
     getSystemService(LocationManager.class).removeUpdates(this);
@@ -500,6 +520,18 @@ public class MainActivity extends Activity implements LocationListener {
   public class Bridge {
     @JavascriptInterface public void relocate() { runOnUiThread(MainActivity.this::locate); }
 
+    @JavascriptInterface public boolean hasDnd() {
+      return getSystemService(NotificationManager.class).isNotificationPolicyAccessGranted();
+    }
+
+    @JavascriptInterface public void stopAdhan() { stopService(new Intent(MainActivity.this, AdhanService.class)); }
+
+    @JavascriptInterface public void testSilent(String mode) {
+      if (!hasDnd()) { open("dnd"); return; }
+      sendBroadcast(new Intent(MainActivity.this, Alarms.class).setAction("adhan")
+          .putExtra("sound", "off").putExtra("mode", mode).putExtra("dur", 1));
+    }
+
     @JavascriptInterface public void schedule(String json) { Alarms.schedule(MainActivity.this, json); }
 
     @JavascriptInterface public void test(String name, String sound) {
@@ -538,46 +570,56 @@ open(sys.argv[1], "w", encoding="utf-8").write("var ADS=" + json.dumps(ads, ensu
 PY
 cat > $M/assets/index.html <<'EOF'
 <!DOCTYPE html>
-<html lang="ar" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<html lang="ar" dir="rtl"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <style>
-*{box-sizing:border-box}
-body{margin:0;padding:14px 14px 30px;font-family:serif;color:#f8f1dc;background:#06261f url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='80' height='80' fill='none' stroke='%23d4af37' stroke-opacity='.16'%3E%3Cpath d='M20 20h40v40H20zM40 12l28 28-28 28-28-28zM0 40h12M68 40h12M40 0v12M40 68v12'/%3E%3C/svg%3E")}
-h1{text-align:center;color:#f2d58a;margin:6px 0;font-size:32px}
-.sub{text-align:center;color:#c9d8d0;font-size:14px}
-.card{margin-top:12px;border:1px solid #d4af37;border-radius:18px;padding:14px;background:linear-gradient(135deg,#0f4a3b,#0a1f3d);box-shadow:0 8px 18px #0008}
-.hero{text-align:center;border-radius:90px 90px 18px 18px;padding-top:26px}
-.big{font-size:32px;color:#f2d58a;font-weight:bold}
-button,.gate{border:1px solid #d4af37;border-radius:14px;color:#f8f1dc;background:linear-gradient(115deg,transparent 40%,#ffffff24 45%,transparent 52%),linear-gradient(200deg,transparent 60%,#ffffff14 63%,transparent 68%),linear-gradient(160deg,#1c6b55,#0b2f2a 60%,#12264a);box-shadow:inset 0 1px 2px #fff4,0 5px 10px #0007;font:bold 16px serif;padding:12px}
-.gate{display:flex;justify-content:space-between;align-items:center;margin-top:10px;width:100%;text-align:right}
-.gate small{display:block;color:#e8c977;font-weight:normal}
+:root{--card:#0f4234;--gold:#d4af37;--gold2:#f5de93;--muted:#b4cbc2}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+body{margin:0;background:radial-gradient(circle at top,#145c48 0%,#07271f 60%) fixed;color:#f8f5ec;font-family:system-ui,Tahoma,sans-serif;padding-bottom:84px}
+header{padding:14px 16px;border-bottom:1px solid #d4af3740;display:flex;justify-content:space-between;align-items:center}
+h1,h2{margin:0;color:var(--gold2);font-size:22px}
+.muted{font-size:12px;color:var(--muted)}
+button{border:1px solid #d4af3760;border-radius:12px;padding:11px 13px;font:700 14px system-ui;color:#f8f5ec;background:linear-gradient(115deg,transparent 40%,#ffffff20 46%,transparent 53%),var(--card);box-shadow:0 3px 8px #0005}
+.gold,.sel{background:linear-gradient(135deg,var(--gold),var(--gold2));color:#07271f}
+.box{margin:10px 14px;background:var(--card);border:1px solid #d4af3750;border-radius:16px;padding:12px}
+.flex{display:flex;justify-content:space-between;align-items:center;gap:8px}
 .row{display:flex;gap:8px;margin-top:8px}.row>*{flex:1}
-.sel{background:linear-gradient(135deg,#f4dc8c,#b8902f);color:#10241e}
-#modal{position:fixed;inset:0;background:#000b;display:none;align-items:flex-end}
-#box{width:100%;max-height:94vh;overflow:auto;background:#082c24;border:2px solid #d4af37;border-radius:90px 90px 0 0;padding:30px 16px}
-.lbl{margin-top:14px;color:#e8c977}
-.val{text-align:center;align-self:center;font-size:20px}
+.hero{text-align:center;background:linear-gradient(135deg,#155c48,#0b352a)}
+.big{font-size:23px;font-weight:800;color:var(--gold2)}
+.gate.active{border-color:var(--gold2);background:linear-gradient(135deg,#17634d,#0f4234)}
+.badge{display:inline-block;background:#d4af3726;color:var(--gold2);border:1px solid #d4af374d;border-radius:99px;padding:2px 8px;font-size:11px;margin:4px 0 0 4px}
+.tab{display:none}.tab.on{display:block}
+nav{position:fixed;bottom:0;left:0;right:0;display:flex;height:66px;background:#06211a;border-top:1px solid #d4af374d}
+nav button{flex:1;border:0;border-radius:0;background:none;box-shadow:none;color:var(--muted)}
+nav button.on{color:var(--gold2);background:#d4af371a}
+#modal{position:fixed;inset:0;background:#000b;display:none;align-items:flex-end;z-index:9}
+#mbox{width:100%;max-height:92vh;overflow:auto;background:#0c382c;border-top:2px solid var(--gold);border-radius:22px 22px 0 0;padding:18px 16px 26px}
+.lbl{margin-top:14px;font-size:13px;color:var(--muted);font-weight:700}
 </style></head><body>
-<h1>وقار المسلم</h1><div class="sub" id="date"></div>
-<div class="card hero"><div>الصلاة القادمة</div><div class="big" id="next">—</div><div class="big" id="count" dir="ltr"></div></div>
-<div class="card" style="text-align:center"><div id="loc"></div></div><div class="sub" id="warn"></div>
+<header><div><h1>وقار المسلم</h1><div class="muted" id="date"></div></div><button onclick="about()">نبذة التطبيق</button></header>
+<div class="tab on" id="t0">
+<div class="box"><div class="big" style="font-size:14px" id="loc">لم يحدد الموقع بعد</div><div class="row"><button class="gold" onclick="Android.open('location')">تفعيل موقع الهاتف</button><button onclick="Android.relocate()">تحديث الموقع</button></div></div>
+<div class="box" id="dnd" style="display:none"><div class="muted">ليعمل الصمت التلقائي اسمح بصلاحية «عدم الإزعاج»</div><div class="row"><button class="gold" onclick="Android.open('dnd')">سماح</button></div></div>
+<div class="box hero"><div class="muted">الصلاة القادمة</div><span class="big" id="next">—</span> <span class="big" id="count" dir="ltr"></span></div>
+<div class="muted" style="text-align:center" id="warn"></div>
+<div class="muted" style="text-align:center" id="sun"></div>
 <div id="list"></div>
-<div class="row"><button onclick="adhkar()">الأذكار</button><button onclick="tasbih()">المسبحة</button></div>
-<div class="row"><button onclick="perms()">الصلاحيات</button><button onclick="about()">نبذة وإرشاد</button></div>
-<div class="card" id="ad" style="display:none;text-align:center"><small style="color:#e8c977">إعلان</small><div id="adt"></div></div>
-<div id="modal"><div id="box"></div></div>
+<div class="box" id="ad" style="text-align:center"><div class="muted">إعلان</div><div id="adt"></div></div>
+<div class="box"><div class="row"><button onclick="perms()">الصلاحيات</button><button onclick="Android.stopAdhan()">إيقاف الأذان</button></div><div class="row"><button class="gold" onclick="askReset()">استعادة الضبط التلقائي</button></div></div>
+</div>
+<div class="tab" id="t1"><div class="box"><div class="row"><button class="gold" onclick="adhkar(0)">أذكار الصباح</button><button onclick="adhkar(1)">أذكار المساء</button></div></div><div id="dk"></div></div>
+<div class="tab" id="t2" style="text-align:center"><div class="box"><select id="sel" onchange="save('c',0);$('tc').textContent=0" style="width:100%;padding:10px;font-size:16px;margin-bottom:12px"><option>سبحان الله</option><option>الحمد لله</option><option>الله أكبر</option><option>لا إله إلا الله</option><option>أستغفر الله العظيم</option></select><button id="tc" style="width:190px;height:190px;border-radius:99px;font-size:48px;border:4px solid var(--gold)" onclick="count1(1)">0</button><div class="row"><button onclick="count1(0)">تصفير العداد</button></div></div></div>
+<nav><button class="on" onclick="tab(0,this)">البوابات</button><button onclick="tab(1,this)">الأذكار</button><button onclick="tab(2,this)">المسبحة</button></nav>
+<div id="modal"><div id="mbox"></div></div>
 <script src="ads.js"></script>
 <script>
 var CITIES={'الجزائر العاصمة':[36.75,3.06],'وهران':[35.70,-0.63],'قسنطينة':[36.37,6.61],'باتنة':[35.56,6.17],'سطيف':[36.19,5.41],'عنابة':[36.90,7.77],'البليدة':[36.47,2.83],'بسكرة':[34.85,5.73],'تلمسان':[34.88,-1.31],'بجاية':[36.75,5.08],'تيزي وزو':[36.71,4.05],'المسيلة':[35.71,4.54],'الجلفة':[34.67,3.26],'تبسة':[35.40,8.12],'خنشلة':[35.44,7.14],'أم البواقي':[35.88,7.11],'سكيكدة':[36.88,6.91],'الشلف':[36.17,1.33],'تيارت':[35.37,1.32],'ورقلة':[31.95,5.33],'الوادي':[33.37,6.86],'غرداية':[32.49,3.67],'بشار':[31.62,-2.22],'أدرار':[27.87,-0.29],'تمنراست':[22.79,5.52],'تونس':[36.81,10.18],'طرابلس':[32.89,13.19],'الرباط':[34.02,-6.84],'القاهرة':[30.04,31.24],'مكة المكرمة':[21.42,39.83],'المدينة المنورة':[24.47,39.61],'القدس':[31.78,35.23]};
-var CITY='',GEO=load('geo',null);
-window.onCity=function(a,b,n){GEO=[a,b,n];save('geo',GEO);draw()};
 function near(){var best='',d=0.6;for(var n in CITIES){var x=Math.hypot(CITIES[n][0]-L[0],(CITIES[n][1]-L[1])*Math.cos(r(L[0])));if(x<d){d=x;best=n}}return best}
-function ad(now,t){var busy=t.some(function(x,i){return now>=x-600000&&now<x+P[i].dur*60000+300000});
-  $('ad').style.display=busy?'none':'block';$('adt').textContent=ADS[Math.floor(now/30000)%ADS.length]}
-var N=['الفجر','الظهر','العصر','المغرب','العشاء'];
-function load(k,d){try{return JSON.parse(localStorage.getItem(k))||d}catch(e){return d}}
+var N=['الفجر','الظهر','العصر','المغرب','العشاء'],MODES={silent:'صامت',none:'الصمت ملغى'},SOUNDS={adhan:'أذان',ring:'رنين',off:'بلا صوت'};
+function load(k,d){try{var v=JSON.parse(localStorage.getItem(k));return v===null?d:v}catch(e){return d}}
 function save(k,v){localStorage.setItem(k,JSON.stringify(v))}
 var P=load('p',N.map(function(n,i){return{off:0,dur:i?25:35,sound:'adhan',mode:'silent'}}));
-var L=load('l',null),cur=-1,last='';
+P.forEach(function(p){if(p.mode=='vibrate')p.mode='silent'});
+var L=load('l',null),GEO=load('geo',null),cur=0,last='';
 function $(i){return document.getElementById(i)}
 function r(d){return d*Math.PI/180}
 function times(date){
@@ -588,49 +630,64 @@ function times(date){
   var noon=12-L[1]/15-eq,f=r(L[0]);
   function h(a){var x=(-Math.sin(r(a))-Math.sin(f)*Math.sin(dec))/(Math.cos(f)*Math.cos(dec));return Math.acos(Math.max(-1,Math.min(1,x)))*180/Math.PI/15}
   var asr=-Math.atan(1/(1+Math.tan(Math.abs(f-dec))))*180/Math.PI;
+  times.sun=D+Math.round((noon-h(.833))*60)*60000;
   return [noon-h(18),noon,noon+h(asr),noon+h(.833),noon+h(17)].map(function(x,i){return D+Math.round(x*60+P[i].off)*60000});
 }
 function hm(t){var d=new Date(t);return ('0'+d.getHours()).slice(-2)+':'+('0'+d.getMinutes()).slice(-2)}
+function two(n){return ('0'+n).slice(-2)}
 function events(){
   var out=[],d=new Date();
-  for(var k=0;k<7;k++){times(d).forEach(function(t,i){if(t>Date.now())out.push({t:t,name:N[i],sound:P[i].sound,mode:P[i].mode,dur:P[i].dur})});d.setDate(d.getDate()+1)}
-  return out;
+  for(var k=0;k<7;k++){times(d).forEach(function(t,i){
+    if(t>Date.now())out.push({t:t,name:N[i],sound:P[i].sound,mode:P[i].mode,dur:P[i].dur});
+    if(t-18e5>Date.now())out.push({t:t-18e5,name:N[i],sound:'remind',mode:'none',dur:0});
+  });d.setDate(d.getDate()+1)}
+  return out.sort(function(a,b){return a.t-b.t});
 }
 function draw(){
   var now=new Date();
-  $('date').textContent=now.toLocaleDateString('ar-u-ca-islamic',{day:'numeric',month:'long',year:'numeric'});
-  if(!L){$('loc').innerHTML='شغّل الموقع واسمح به <button onclick="Android.open(\'location\')">فتح الموقع</button>';return}
-  var cn=GEO&&Math.hypot(GEO[0]-L[0],GEO[1]-L[1])<0.2?GEO[2]:'',nr=cn?'':near();if(nr)cn='قرب '+nr;$('loc').textContent='المواقيت مضبوطة على: '+(cn?cn:'موقعك '+L[0].toFixed(2)+' ، '+L[1].toFixed(2))+' (تلقائياً)';
-  var t=times(now),ev=events(),e=ev[0];ad(now.getTime(),t);
-  if(e){var s=Math.floor((e.t-now)/1000);$('next').textContent=e.name;$('count').textContent=Math.floor(s/3600)+':'+('0'+Math.floor(s/60)%60).slice(-2)+':'+('0'+s%60).slice(-2)}
-  var modes={silent:'صامت',vibrate:'اهتزاز',none:'بدون تغيير'};
-  var html=t.map(function(x,i){return '<button class="gate" onclick="gate('+i+')"><span>بوابة '+N[i]+'<small>'+modes[P[i].mode]+(P[i].mode=='none'?'':' '+P[i].dur+' دقيقة')+'</small></span><span class="big">'+hm(x)+'</span></button>'}).join('');
-  if(html!=$('list').dataset.h){$('list').innerHTML=html;$('list').dataset.h=html}
+  $('date').textContent=now.toLocaleDateString('ar-u-ca-islamic',{weekday:'long',day:'numeric',month:'long',year:'numeric'});
+  $('dnd').style.display=Android.hasDnd()?'none':'block';
+  $('adt').textContent=ADS[Math.floor(now/30000)%ADS.length];
+  if(!L)return;
+  var cn=GEO&&Math.hypot(GEO[0]-L[0],GEO[1]-L[1])<0.2?GEO[2]:'',nr=cn?'':near();
+  $('loc').textContent='المواقيت مضبوطة على: '+(cn||(nr?'قرب '+nr:L[0].toFixed(2)+' ، '+L[1].toFixed(2)));
+  var ev=events(),t=times(now);$('sun').textContent='الشروق اليوم: '+hm(times.sun);var e=ev.filter(function(v){return v.sound!='remind'})[0];
+  if(e){var s=Math.floor((e.t-now)/1000);$('next').textContent=e.name;$('count').textContent=two(Math.floor(s/3600))+':'+two(Math.floor(s/60)%60)+':'+two(s%60)}
+  $('ad').style.display=t.some(function(x,i){return now>=x-600000&&now<+x+P[i].dur*60000+300000})?'none':'block';
+  var h=t.map(function(x,i){var p=P[i];return '<div class="box gate flex'+(e&&e.name==N[i]?' active':'')+'" onclick="gate('+i+')"><div><div class="big" style="font-size:18px">بوابة '+N[i]+'</div><span class="badge">'+SOUNDS[p.sound]+'</span><span class="badge">'+MODES[p.mode]+(p.mode=='none'?'':' • '+p.dur+' د')+'</span></div><div style="text-align:center"><div class="big" dir="ltr">'+hm(x)+'</div><div class="muted">اضغط للتعديل</div></div></div>'}).join('');
+  if(h!=$('list').dataset.h){$('list').innerHTML=h;$('list').dataset.h=h}
   var a=+Android.nextPhoneAlarm();
-  $('warn').textContent=a&&ev.some(function(v){return a>=v.t&&a<v.t+v.dur*60000})?'⚠️ منبه هاتفك القادم يقع أثناء وقت صمت الصلاة':'';
+  $('warn').textContent=a&&ev.some(function(v){return a>=v.t&&a<v.t+v.dur*60000})?'⚠️ منبه هاتفك يقع أثناء وقت صمت الصلاة':'';
   var key=JSON.stringify([L[0].toFixed(2),L[1].toFixed(2),P,now.getDate()]);
   if(key!=last){last=key;Android.schedule(JSON.stringify(ev))}
 }
-window.onLoc=function(a,b){if(CITY)return;L=[a,b];save('l',L);draw()};
-function show(h){$('box').innerHTML=h+'<div class="row"><button onclick="hide()">إغلاق</button></div>';$('modal').style.display='flex'}
+window.onLoc=function(a,b){L=[a,b];save('l',L);draw()};
+window.onCity=function(a,b,n){GEO=[a,b,n];save('geo',GEO);draw()};
+function show(h){$('mbox').innerHTML=h+'<div class="row"><button onclick="hide()">إغلاق</button></div>';$('modal').style.display='flex'}
 function hide(){$('modal').style.display='none'}
-function set(k,v){P[cur][k]=v;save('p',P);gate(cur);draw()}
-function opts(k,list){return '<div class="row">'+list.map(function(o){return '<button class="'+(P[cur][k]==o[0]?'sel':'')+'" onclick="set(\''+k+'\',\''+o[0]+'\')">'+o[1]+'</button>'}).join('')+'</div>'}
-function step(k,n,label){return '<div class="row"><button onclick="set(\''+k+'\',P[cur].'+k+'-'+n+')">−</button><span class="val">'+label+'</span><button onclick="set(\''+k+'\',P[cur].'+k+'+'+n+')">+</button></div>'}
+function setp(k,v){P[cur][k]=v;P[cur].dur=Math.max(5,Math.min(120,P[cur].dur));save('p',P);gate(cur);draw()}
+function opts(k,map){return '<div class="row">'+Object.keys(map).map(function(o){return '<button class="'+(P[cur][k]==o?'sel':'')+'" onclick="setp(\''+k+'\',\''+o+'\')">'+map[o]+'</button>'}).join('')+'</div>'}
+function step(k,n,label){return '<div class="row"><button onclick="setp(\''+k+'\',P[cur].'+k+'-'+n+')">−'+n+'</button><div class="big" style="text-align:center">'+label+'</div><button onclick="setp(\''+k+'\',P[cur].'+k+'+'+n+')">+'+n+'</button></div>'}
 function gate(i){
-  cur=i;var p=P[i];p.dur=Math.max(5,Math.min(120,p.dur));
-  show('<h1>بوابة '+N[i]+'</h1><div class="big" style="text-align:center">'+(L?hm(times(new Date())[i]):'--:--')+'</div>'
-  +'<div class="lbl">تعديل الوقت</div>'+step('off',1,p.off+' د')+'<div class="row"><button onclick="set(\'off\',0)">الحساب التلقائي</button></div>'
-  +'<div class="lbl">مدة الصمت</div>'+step('dur',5,p.dur+' دقيقة')
-  +'<div class="lbl">التنبيه</div>'+opts('sound',[['adhan','أذان'],['ring','رنين الهاتف'],['off','بلا صوت']])
-  +'<div class="lbl">وضع الهاتف</div>'+opts('mode',[['silent','صامت'],['vibrate','اهتزاز'],['none','بدون']])
-  +'<div class="row"><button onclick="Android.test(N[cur],P[cur].sound==\'off\'?\'ring\':P[cur].sound)">تجربة الأذان</button></div>');
+  cur=i;var p=P[i];
+  show('<h2>بوابة صلاة '+N[i]+'</h2><div class="big" style="text-align:center" dir="ltr">'+(L?hm(times(new Date())[i]):'--:--')+'</div>'
+  +'<div class="lbl">تعديل وقت الأذان</div>'+step('off',1,p.off+' د')+'<div class="row"><button onclick="setp(\'off\',0)">الحساب التلقائي</button></div>'
+  +'<div class="lbl">الصوت</div>'+opts('sound',SOUNDS)
+  +'<div class="lbl">وضع الهاتف بعد الأذان</div>'+opts('mode',{silent:'تفعيل الصمت',none:'إلغاء الصمت'})
+  +'<div class="lbl">مدة الصمت أثناء الصلاة بعد الأذان مباشرة</div>'+step('dur',5,p.dur+' د')
+  +'<div class="row"><button class="gold" onclick="Android.test(N[cur],P[cur].sound==\'off\'?\'ring\':P[cur].sound)">تجربة الصوت</button><button onclick="Android.testSilent(P[cur].mode)">تجربة الصمت دقيقة</button></div>');
 }
-function perms(){show('<h1>الصلاحيات</h1>'+[['dnd','عدم الإزعاج','ليتحول الهاتف إلى الصامت'],['exact','المنبهات الدقيقة','ليأتي الأذان في وقته'],['battery','استثناء البطارية','كي لا يوقف النظام التطبيق'],['location','تشغيل الموقع','لحساب المواقيت'],['app','أذونات التطبيق','الموقع والإشعارات']].map(function(x){return '<div class="row"><button onclick="Android.open(\''+x[0]+'\')">'+x[1]+'</button></div><div class="sub">'+x[2]+'</div>'}).join(''))}
-function about(){show('<h1>وقار المسلم</h1><p>تطبيق يحفظ وقار المسجد: مواقيت محسوبة دون إنترنت، وأذان، وصمت تلقائي ثم استعادة الرنين.</p><p>أولاً فعّل الصلاحيات، ثم اضغط على كل بوابة لمطابقة وقتها مع مسجدك.</p>')}
-function adhkar(){show('<h1>الأذكار</h1>'+[['أستغفر الله',3],['سبحان الله',33],['الحمد لله',33],['الله أكبر',33],['سبحان الله وبحمده',100],['لا حول ولا قوة إلا بالله',10]].map(function(x){return '<div class="row"><button onclick="var s=this.lastChild;if(+s.textContent)s.textContent--">'+x[0]+' — <b>'+x[1]+'</b></button></div>'}).join(''))}
-function tasbih(){var c=load('c',0);show('<h1>المسبحة</h1><div class="row"><button style="height:180px;font-size:48px" onclick="var n=load(\'c\',0)+1;save(\'c\',n);this.textContent=n">'+c+'</button></div><div class="row"><button onclick="save(\'c\',0);tasbih()">تصفير</button></div>')}
-draw();setInterval(draw,1000);
+function perms(){show('<h2>الصلاحيات</h2>'+[['dnd','عدم الإزعاج (الصمت التلقائي)'],['exact','المنبهات الدقيقة'],['battery','استثناء البطارية'],['location','تشغيل موقع الهاتف'],['app','أذونات التطبيق']].map(function(x){return '<div class="row"><button onclick="Android.open(\''+x[0]+'\')">'+x[1]+'</button></div>'}).join(''))}
+function about(){show('<h2 style="text-align:center">وقار المسلم</h2><p style="line-height:2;font-size:17px;text-align:center">أخي المصلّي،<br>كم من مصلٍّ دخل المسجد ونسي هاتفه، فرنّ أثناء الصلاة، فأحرجه وأزعج المصلين.<br><b>«وقار المسلم»</b> يقيك هذا الحرج: يرفع الأذان في وقته، ثم يُصمت هاتفك تلقائياً طوال الصلاة، ويعيد الرنين بعدها دون أن تلمس شيئاً.<br>فادخل بيت الله مطمئناً، وأقبل على صلاتك بخشوع، لا يرنّ هاتفك ولا يتأذّى بك مصلٍّ.</p>')}
+var DHIKR=[[['أصبحنا وأصبح الملك لله، والحمد لله، لا إله إلا الله وحده لا شريك له',1],['سبحان الله وبحمده عدد خلقه ورضا نفسه وزنة عرشه ومداد كلماته',3],['بسم الله الذي لا يضر مع اسمه شيء في الأرض ولا في السماء وهو السميع العليم',3],['حسبي الله لا إله إلا هو عليه توكلت وهو رب العرش العظيم',7]],[['أمسينا وأمسى الملك لله، والحمد لله، لا إله إلا الله وحده لا شريك له',1],['أعوذ بكلمات الله التامات من شر ما خلق',3],['رضيت بالله رباً، وبالإسلام ديناً، وبمحمد ﷺ نبياً',3],['اللهم أنت ربي لا إله إلا أنت، خلقتني وأنا عبدك',1]]];
+function adhkar(k){$('dk').innerHTML=DHIKR[k].map(function(x){return '<div class="box" onclick="var b=this.lastChild;if(+b.textContent)b.textContent--">'+x[0]+'<div class="badge">'+x[1]+'</div></div>'}).join('')}
+function buzz(){if(window.navigator&&navigator.vibrate)navigator.vibrate(35)}
+function askReset(){show('<h2>استعادة الضبط التلقائي؟</h2><p>تعود الأوقات والأصوات ومدد الصمت إلى أصلها.</p><div class="row"><button class="gold" onclick="resetAll()">نعم، استعد</button></div>')}
+function resetAll(){P=N.map(function(n,i){return{off:0,dur:i?25:35,sound:'adhan',mode:'silent'}});save('p',P);hide();draw()}
+function count1(x){if(x)buzz();var n=x?load('c',0)+1:0;save('c',n);$('tc').textContent=n}
+function tab(i,b){[0,1,2].forEach(function(k){$('t'+k).className='tab'+(k==i?' on':'');document.querySelectorAll('nav button')[k].className=k==i?'on':''})}
+$('tc').textContent=load('c',0);adhkar(0);draw();setInterval(draw,1000);
+if(!load('seen',0)){save('seen',1);about()}
 </script></body></html>
 EOF
 echo "تم توليد المشروع"
