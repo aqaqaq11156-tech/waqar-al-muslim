@@ -19,7 +19,9 @@ jobs:
       - name: Generate
         run: bash scripts/generate_android_project.sh
       - name: Build
-        run: gradle -p android_build assembleDebug
+        run: |
+          sed -i "s/^dependencies {/&\n    implementation platform('org.jetbrains.kotlin:kotlin-bom:1.8.22')/" android_build/app/build.gradle
+          gradle -p android_build assembleDebug
       - uses: actions/upload-artifact@v4
         with:
           name: Waqar-APK
