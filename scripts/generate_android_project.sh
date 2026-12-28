@@ -18,18 +18,24 @@ plugins { id 'com.android.application' }
 android {
   namespace 'com.waqar.almuslim'
   compileSdk 34
-  defaultConfig { applicationId 'com.waqar.almuslim'; minSdk 27; targetSdk 34; versionCode 27; versionName '3.0' }
+  defaultConfig { applicationId 'com.waqar.almuslim'; minSdk 27; targetSdk 34; versionCode 30; versionName '3.0' }
   compileOptions { sourceCompatibility JavaVersion.VERSION_17; targetCompatibility JavaVersion.VERSION_17 }
 }
 EOF
-if [ -s assets/audio/adhan.mp3 ]; then
-  cp assets/audio/adhan.mp3 $M/res/raw/adhan.mp3
-else
-  # Beautiful adhan.ogg - Adam-synagda - CC0 (Wikimedia Commons)
-  curl -fL --retry 5 --retry-delay 10 -A "WaqarAlMuslim/3.0 (GitHub Actions build)" \
-    "https://commons.wikimedia.org/wiki/Special:FilePath/Beautiful_adhan.ogg" -o $M/res/raw/adhan.ogg
-  [ "$(head -c 4 $M/res/raw/adhan.ogg)" = "OggS" ] || { echo "::error::فشل تحميل ملف الأذان"; exit 1; }
-fi
+command -v ffmpeg >/dev/null || { sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg; }
+if [ -s assets/audio/adhan.mp3 ]; then cp assets/audio/adhan.mp3 $M/res/raw/adhan.mp3; fi
+get() { # الاسم ثم الرابط
+  curl -fL --retry 5 --retry-delay 10 -A "WaqarAlMuslim/3.0 (GitHub Actions build)" "$2" -o "/tmp/$1.src" \
+    || { echo "::error::فشل تحميل الأذان: $1"; exit 1; }
+  ffmpeg -loglevel error -y -i "/tmp/$1.src" -vn -af "loudnorm=I=-11:TP=-1:LRA=9" -ar 44100 -ac 1 -b:a 96k "$M/res/raw/$1.mp3"
+  sleep 3
+}
+C=https://commons.wikimedia.org/wiki/Special:FilePath
+get adhan_madinah "https://upload.wikimedia.org/wikipedia/commons/7/7c/33937_ejaz215_call-to-prayer-from-the-prophet-s-mo.ogg"
+get adhan_makkah "$C/Adhan,_Great_Mosque_of_Mecca_-_Jan_21,_2013.webm"
+get adhan_casa "$C/Llamada_a_oraci%C3%B3n_Mezquita_Hassan_II.wav"
+get adhan_aaqib "$C/The_Adhan_-_Muslim_Call_to_Prayer_-_Aaqib_Azeez.mp3"
+get adhan_calm "$C/Beautiful_adhan.ogg"
 base64 -d > $M/res/mipmap-xxxhdpi/ic_launcher.png <<'ICON'
 iVBORw0KGgoAAAANSUhEUgAAAJAAAACQCAMAAADQmBKKAAABgFBMVEWzn2rj0aKkjWuhmmOrj2Nk
 cVefZF3Hsow5cF5dWDRza3AjKh9onYudnKJ7exNZknw+gXKGUTGXelSqgT75+f/9/erHtIn//wCU
@@ -382,8 +388,9 @@ public class AdhanService extends Service {
         .addAction(new Notification.Action.Builder(null, "إيقاف الأذان", stop).build())
         .build());
     if (player != null) player.release();
-    int raw = getResources().getIdentifier("adhan", "raw", getPackageName());
-    Uri uri = "adhan".equals(i.getStringExtra("sound")) && raw != 0
+    String sound = i.getStringExtra("sound");
+    int raw = sound != null && sound.startsWith("adhan") ? getResources().getIdentifier(sound, "raw", getPackageName()) : 0;
+    Uri uri = raw != 0
         ? Uri.parse("android.resource://" + getPackageName() + "/" + raw)
         : RingtoneManager.getDefaultUri(RingtoneManager.TYPE_RINGTONE);
     try {
@@ -568,6 +575,15 @@ if os.path.exists("assets/ads.txt"):
 ads = ads or ["مساحة إعلانية للمشاريع الحلال"]
 open(sys.argv[1], "w", encoding="utf-8").write("var ADS=" + json.dumps(ads, ensure_ascii=False) + ";")
 PY
+cat >> $M/assets/ads.js <<'EOF'
+
+var ADHANS=[['adhan_madinah','أذان المسجد النبوي (المدينة)','ejaz215 — CC BY 3.0'],
+['adhan_makkah','أذان المسجد الحرام (مكة)','Seyfula Islam — CC BY 3.0'],
+['adhan_casa','أذان مسجد الحسن الثاني (الدار البيضاء)','Fraguando — CC BY-SA 4.0'],
+['adhan_aaqib','أذان Aaqib Azeez','رفعه Atcovi — CC BY-SA 4.0'],
+['adhan_calm','أذان هادئ','Adam-synagda — CC0']];
+EOF
+if [ -f $M/res/raw/adhan.mp3 ]; then echo "ADHANS.push(['adhan','أذاني الخاص','']);" >> $M/assets/ads.js; fi
 cat > $M/assets/index.html <<'EOF'
 <!DOCTYPE html>
 <html lang="ar" dir="rtl"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1">
@@ -604,7 +620,7 @@ nav button.on{color:var(--gold2);background:#d4af371a}
 <div class="muted" style="text-align:center" id="sun"></div>
 <div id="list"></div>
 <div class="box" id="ad" style="text-align:center"><div class="muted">إعلان</div><div id="adt"></div></div>
-<div class="box"><div class="row"><button onclick="perms()">الصلاحيات</button><button onclick="Android.stopAdhan()">إيقاف الأذان</button></div><div class="row"><button class="gold" onclick="askReset()">استعادة الضبط التلقائي</button></div></div>
+<div class="box"><div class="row"><button onclick="perms()">الصلاحيات</button><button onclick="Android.stopAdhan()">إيقاف الأذان</button></div><div class="row"><button class="gold" onclick="askReset()">استعادة الضبط التلقائي</button></div><div class="row"><button onclick="muezzin()">اختيار الأذان</button></div><div class="row"><button class="gold" onclick="cityTimes()">التوقيت الافتراضي حسب مدينتك</button></div></div>
 </div>
 <div class="tab" id="t1"><div class="box"><div class="row"><button class="gold" onclick="adhkar(0)">أذكار الصباح</button><button onclick="adhkar(1)">أذكار المساء</button></div></div><div id="dk"></div></div>
 <div class="tab" id="t2" style="text-align:center"><div class="box"><select id="sel" onchange="save('c',0);$('tc').textContent=0" style="width:100%;padding:10px;font-size:16px;margin-bottom:12px"><option>سبحان الله</option><option>الحمد لله</option><option>الله أكبر</option><option>لا إله إلا الله</option><option>أستغفر الله العظيم</option></select><button id="tc" style="width:190px;height:190px;border-radius:99px;font-size:48px;border:4px solid var(--gold)" onclick="count1(1)">0</button><div class="row"><button onclick="count1(0)">تصفير العداد</button></div></div></div>
@@ -635,10 +651,12 @@ function times(date){
 }
 function hm(t){var d=new Date(t);return ('0'+d.getHours()).slice(-2)+':'+('0'+d.getMinutes()).slice(-2)}
 function two(n){return ('0'+n).slice(-2)}
+var ADH=load('adh','adhan_madinah');
+function snd(x){return x=='adhan'?ADH:x}
 function events(){
   var out=[],d=new Date();
   for(var k=0;k<7;k++){times(d).forEach(function(t,i){
-    if(t>Date.now())out.push({t:t,name:N[i],sound:P[i].sound,mode:P[i].mode,dur:P[i].dur});
+    if(t>Date.now())out.push({t:t,name:N[i],sound:snd(P[i].sound),mode:P[i].mode,dur:P[i].dur});
     if(t-18e5>Date.now())out.push({t:t-18e5,name:N[i],sound:'remind',mode:'none',dur:0});
   });d.setDate(d.getDate()+1)}
   return out.sort(function(a,b){return a.t-b.t});
@@ -658,7 +676,7 @@ function draw(){
   if(h!=$('list').dataset.h){$('list').innerHTML=h;$('list').dataset.h=h}
   var a=+Android.nextPhoneAlarm();
   $('warn').textContent=a&&ev.some(function(v){return a>=v.t&&a<v.t+v.dur*60000})?'⚠️ منبه هاتفك يقع أثناء وقت صمت الصلاة':'';
-  var key=JSON.stringify([L[0].toFixed(2),L[1].toFixed(2),P,now.getDate()]);
+  var key=JSON.stringify([L[0].toFixed(2),L[1].toFixed(2),P,ADH,now.getDate()]);
   if(key!=last){last=key;Android.schedule(JSON.stringify(ev))}
 }
 window.onLoc=function(a,b){L=[a,b];save('l',L);draw()};
@@ -675,13 +693,16 @@ function gate(i){
   +'<div class="lbl">الصوت</div>'+opts('sound',SOUNDS)
   +'<div class="lbl">وضع الهاتف بعد الأذان</div>'+opts('mode',{silent:'تفعيل الصمت',none:'إلغاء الصمت'})
   +'<div class="lbl">مدة الصمت أثناء الصلاة بعد الأذان مباشرة</div>'+step('dur',5,p.dur+' د')
-  +'<div class="row"><button class="gold" onclick="Android.test(N[cur],P[cur].sound==\'off\'?\'ring\':P[cur].sound)">تجربة الصوت</button><button onclick="Android.testSilent(P[cur].mode)">تجربة الصمت دقيقة</button></div>');
+  +'<div class="row"><button class="gold" onclick="Android.test(N[cur],P[cur].sound==\'off\'?\'ring\':snd(P[cur].sound))">تجربة الصوت</button><button onclick="Android.testSilent(P[cur].mode)">تجربة الصمت دقيقة</button></div>');
 }
 function perms(){show('<h2>الصلاحيات</h2>'+[['dnd','عدم الإزعاج (الصمت التلقائي)'],['exact','المنبهات الدقيقة'],['battery','استثناء البطارية'],['location','تشغيل موقع الهاتف'],['app','أذونات التطبيق']].map(function(x){return '<div class="row"><button onclick="Android.open(\''+x[0]+'\')">'+x[1]+'</button></div>'}).join(''))}
-function about(){show('<h2 style="text-align:center">وقار المسلم</h2><p style="line-height:2;font-size:17px;text-align:center">أخي المصلّي،<br>كم من مصلٍّ دخل المسجد ونسي هاتفه، فرنّ أثناء الصلاة، فأحرجه وأزعج المصلين.<br><b>«وقار المسلم»</b> يقيك هذا الحرج: يرفع الأذان في وقته، ثم يُصمت هاتفك تلقائياً طوال الصلاة، ويعيد الرنين بعدها دون أن تلمس شيئاً.<br>فادخل بيت الله مطمئناً، وأقبل على صلاتك بخشوع، لا يرنّ هاتفك ولا يتأذّى بك مصلٍّ.</p>')}
+function about(){show('<h2 style="text-align:center">وقار المسلم</h2><p style="line-height:2;font-size:17px;text-align:center">أخي المصلّي،<br>كم من مصلٍّ دخل المسجد ونسي هاتفه، فرنّ أثناء الصلاة، فأحرجه وأزعج المصلين.<br><b>«وقار المسلم»</b> يقيك هذا الحرج: يرفع الأذان في وقته، ثم يُصمت هاتفك تلقائياً طوال الصلاة، ويعيد الرنين بعدها دون أن تلمس شيئاً.<br>فادخل بيت الله مطمئناً، وأقبل على صلاتك بخشوع، لا يرنّ هاتفك ولا يتأذّى بك مصلٍّ.</p><div class="muted" style="text-align:center;line-height:1.8">تسجيلات الأذان من ويكيميديا كومنز (commons.wikimedia.org)، حُوّلت صيغتها وعُدّل مستوى صوتها، وتبقى برخص أصحابها:<br>'+ADHANS.filter(function(a){return a[2]}).map(function(a){return a[1]+': '+a[2]}).join('<br>')+'<br>creativecommons.org/licenses/by/3.0<br>creativecommons.org/licenses/by-sa/4.0</div>')}
 var DHIKR=[[['أصبحنا وأصبح الملك لله، والحمد لله، لا إله إلا الله وحده لا شريك له',1],['سبحان الله وبحمده عدد خلقه ورضا نفسه وزنة عرشه ومداد كلماته',3],['بسم الله الذي لا يضر مع اسمه شيء في الأرض ولا في السماء وهو السميع العليم',3],['حسبي الله لا إله إلا هو عليه توكلت وهو رب العرش العظيم',7]],[['أمسينا وأمسى الملك لله، والحمد لله، لا إله إلا الله وحده لا شريك له',1],['أعوذ بكلمات الله التامات من شر ما خلق',3],['رضيت بالله رباً، وبالإسلام ديناً، وبمحمد ﷺ نبياً',3],['اللهم أنت ربي لا إله إلا أنت، خلقتني وأنا عبدك',1]]];
 function adhkar(k){$('dk').innerHTML=DHIKR[k].map(function(x){return '<div class="box" onclick="var b=this.lastChild;if(+b.textContent)b.textContent--">'+x[0]+'<div class="badge">'+x[1]+'</div></div>'}).join('')}
 function buzz(){if(window.navigator&&navigator.vibrate)navigator.vibrate(35)}
+function muezzin(){show('<h2>اختر الأذان</h2>'+ADHANS.map(function(a,i){return '<div class="row"><button class="'+(ADH==a[0]?'sel':'')+'" onclick="choose('+i+')">'+a[1]+'</button><button style="flex:0 0 80px" onclick="Android.test(\'تجربة\',ADHANS['+i+'][0])">استماع</button></div><div class="muted">'+a[2]+'</div>'}).join('')+'<div class="row"><button onclick="Android.stopAdhan()">إيقاف الصوت</button></div>')}
+function choose(i){ADH=ADHANS[i][0];save('adh',ADH);muezzin();draw()}
+function cityTimes(){P.forEach(function(p){p.off=0});save('p',P);last='';Android.relocate();draw();show('<h2>تم</h2><p style="text-align:center">عادت المواقيت إلى التوقيت الافتراضي حسب مدينتك.</p>')}
 function askReset(){show('<h2>استعادة الضبط التلقائي؟</h2><p>تعود الأوقات والأصوات ومدد الصمت إلى أصلها.</p><div class="row"><button class="gold" onclick="resetAll()">نعم، استعد</button></div>')}
 function resetAll(){P=N.map(function(n,i){return{off:0,dur:i?25:35,sound:'adhan',mode:'silent'}});save('p',P);hide();draw()}
 function count1(x){if(x)buzz();var n=x?load('c',0)+1:0;save('c',n);$('tc').textContent=n}
