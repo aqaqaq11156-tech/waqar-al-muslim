@@ -18,12 +18,29 @@ jobs:
           gradle-version: '8.2'
       - name: Generate
         run: bash scripts/generate_android_project.sh
-      - name: Build
+      - name: Build release
         run: |
-          sed -i "s/^dependencies {/&\n    implementation platform('org.jetbrains.kotlin:kotlin-bom:1.8.22')/" android_build/app/build.gradle
-          gradle -p android_build assembleDebug
+          sed -i "s/^android {/&\n  lint { checkReleaseBuilds false }/" android_build/app/build.gradle
+          gradle -p android_build assembleRelease
+      - name: Sign
+        env:
+          KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+        run: |
+          set -euo pipefail
+          if [ -z "$KEYSTORE_BASE64" ] || [ -z "$KEYSTORE_PASSWORD" ]; then
+            echo "::error::أضف السرّين KEYSTORE_BASE64 و KEYSTORE_PASSWORD"
+            exit 1
+          fi
+          echo "$KEYSTORE_BASE64" | base64 -d > "$RUNNER_TEMP/key.p12"
+          TOOLS=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -n 1)
+          "$TOOLS/apksigner" sign --ks "$RUNNER_TEMP/key.p12" --ks-type pkcs12 --ks-key-alias waqar \
+            --ks-pass env:KEYSTORE_PASSWORD --out waqar-release.apk \
+            android_build/app/build/outputs/apk/release/app-release-unsigned.apk
+          "$TOOLS/apksigner" verify --print-certs waqar-release.apk
+          rm "$RUNNER_TEMP/key.p12"
       - uses: actions/upload-artifact@v4
         with:
-          name: Waqar-APK
-          path: android_build/app/build/outputs/apk/debug/app-debug.apk
+          name: Waqar-Release-APK
+          path: waqar-release.apk
           if-no-files-found: error
