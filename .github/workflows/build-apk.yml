@@ -1,4 +1,4 @@
-name: Build Waqar Al-Muslim APK
+Name: Build Waqar Al-Muslim APK
 on:
   push:
     branches: [ main ]
