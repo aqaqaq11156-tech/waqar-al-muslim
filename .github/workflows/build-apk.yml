@@ -32,7 +32,12 @@ jobs:
             echo "::error::أضف السرّين KEYSTORE_BASE64 و KEYSTORE_PASSWORD"
             exit 1
           fi
-          echo "$KEYSTORE_BASE64" | base64 -d > "$RUNNER_TEMP/key.p12"
+          KEYSTORE_PASSWORD=$(printf %s "$KEYSTORE_PASSWORD" | tr -d '[:space:]')
+          export KEYSTORE_PASSWORD
+          printf %s "$KEYSTORE_BASE64" | tr -d '[:space:]' | base64 -d > "$RUNNER_TEMP/key.p12" 2>/dev/null \
+            || { echo "::error::قيمة KEYSTORE_BASE64 خاطئة: الصق محتوى KEYSTORE_BASE64.txt وحده"; exit 1; }
+          openssl pkcs12 -in "$RUNNER_TEMP/key.p12" -passin env:KEYSTORE_PASSWORD -nokeys >/dev/null 2>&1 \
+            || { echo "::error::المفتاح أو كلمة السر لا يتطابقان: أعد لصق السرّين"; exit 1; }
           TOOLS=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -n 1)
           "$TOOLS/apksigner" sign --ks "$RUNNER_TEMP/key.p12" --ks-type pkcs12 --ks-key-alias waqar \
             --ks-pass env:KEYSTORE_PASSWORD --out waqar-release.apk \
