@@ -456,3 +456,22 @@ iDNY9TiQfUuccVOY3c3CLsM3B0pbxCKZnXNM4EkU62hpmoF9gYMJN+w5DWMxC59eamJpkMAD+D4T
 8Cy9iY2v32vN/S7eKIPSFlXbZ753T9ipzvnryMT/A+nr5WB00gAA
 END_WAQAR
 bash /tmp/waqar.sh
+python3 - <<'PY'
+p = "android_build/app/build.gradle"
+g = open(p, encoding="utf-8").read()
+g = g.replace("versionCode 32", "versionCode 33").replace("minSdk 27", "minSdk 26")
+open(p, "w", encoding="utf-8").write(g)
+
+m = "android_build/app/src/main/AndroidManifest.xml"
+x = open(m, encoding="utf-8").read()
+feats = '''
+<uses-feature android:name="android.hardware.location" android:required="false"/>
+<uses-feature android:name="android.hardware.location.gps" android:required="false"/>
+<uses-feature android:name="android.hardware.location.network" android:required="false"/>
+<uses-feature android:name="android.hardware.sensor.compass" android:required="false"/>
+<uses-feature android:name="android.hardware.sensor.accelerometer" android:required="false"/>
+'''
+x = x.replace('<manifest xmlns:android="http://schemas.android.com/apk/res/android">',
+              '<manifest xmlns:android="http://schemas.android.com/apk/res/android">' + feats, 1)
+open(m, "w", encoding="utf-8").write(x)
+PY
